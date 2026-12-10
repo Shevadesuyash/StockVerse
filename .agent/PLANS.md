@@ -49,3 +49,24 @@ Build the frontend's first product experience entirely in deterministic client-s
 - Keep the product scene lazy-loaded, use `frameloop="demand"`, cap DPR at 2, and let low quality disable expensive effects.
 - Add no backend or contract changes. Document every new dependency and its purpose in the completion summary.
 - Pass web lint, typecheck, Vitest, production build, Playwright smoke test, and `git diff --check`; report any toolchain limits exactly.
+
+## Phase 2 — Delivery trucks and the dock
+
+### Objective
+
+Animate local replenishment orders through a visible back-of-store loading dock and show their lifecycle in the demo HUD.
+
+### Implementation sequence
+
+1. Extend simulator state with deterministic order records and `pending` → `in_transit` → `delivered` transitions driven by replenishment and truck-arrival events.
+2. Shape the rear wall around a loading bay; add a shared-geometry low-poly delivery truck and instanced cartons.
+3. Animate one truck per delivery run, cartons moving from truck to their target shelf, and stock counts/product instances filling smoothly. Invalidate frames only while an animation is active.
+4. Add a compact order timeline linked to simulator orders/events and honor Low Quality mode.
+5. Add Vitest lifecycle coverage and extend Playwright to create a manual order and verify its timeline stages.
+6. Run web lint, typecheck, Vitest, build, Playwright smoke, and `git diff --check`.
+
+### Constraints and acceptance
+
+- Keep all order, inventory, and animation behavior client-side in demo mode; do not change contracts or backend services.
+- Share memoized model assets, keep the whole scene below 150 draw calls, and leave R3F in demand mode while idle.
+- The timeline reflects automatic and manual replenishments; each delivered order has a corresponding `truck_arrived` event.

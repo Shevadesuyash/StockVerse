@@ -12,6 +12,7 @@ interface StoreCanvasProps {
   visibleSkuIds: Set<string>;
   heatmap: boolean;
   lowQuality: boolean;
+  speed: number;
   hoveredSku: string | null;
   onHover: (sku: string | null) => void;
   onSelect: (sku: string) => void;

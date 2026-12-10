@@ -12,6 +12,7 @@ import { Dock } from './Dock';
 import { Effects } from './Effects';
 import { Floor } from './Floor';
 import { CriticalGlows, ProductInstances } from './ProductInstances';
+import { TruckFleet } from './Truck';
 import { ShelfUnit, type ShelfDatum } from './ShelfUnit';
 
 interface SceneProps {
@@ -21,12 +22,13 @@ interface SceneProps {
   visibleSkuIds: Set<string>;
   heatmap: boolean;
   lowQuality: boolean;
+  speed: number;
   hoveredSku: string | null;
   onHover: (sku: string | null) => void;
   onSelect: (sku: string) => void;
 }
 
-export function Scene({ seed, store, simulation, visibleSkuIds, heatmap, lowQuality, hoveredSku, onHover, onSelect }: SceneProps) {
+export function Scene({ seed, store, simulation, visibleSkuIds, heatmap, lowQuality, hoveredSku, speed, onHover, onSelect }: SceneProps) {
   const shelves = useMemo<ShelfDatum[]>(() => seed.skus.flatMap((sku, skuIndex) => {
     if (!visibleSkuIds.has(sku.id)) return [];
     const stock = getStock(seed, simulation, store.id, sku.id);
@@ -65,6 +67,7 @@ export function Scene({ seed, store, simulation, visibleSkuIds, heatmap, lowQual
       <Dock />
       <ShelfUnit shelves={shelves} heatmap={heatmap} hoveredSku={hoveredSku} onHover={onHover} onSelect={onSelect} />
       <ProductInstances shelves={shelves} />
+      <TruckFleet seed={seed} simulation={simulation} storeId={store.id} speed={speed} lowQuality={lowQuality} />
       <Selection>
         <Select enabled={shelves.some((shelf) => shelf.status === 'critical')}>
           <CriticalGlows shelves={shelves.filter((shelf) => shelf.status === 'critical')} />
@@ -83,8 +86,12 @@ export function Scene({ seed, store, simulation, visibleSkuIds, heatmap, lowQual
 function Diorama() {
   return (
     <group>
-      <mesh position={[0, 1.25, -9.2]} castShadow receiveShadow>
-        <boxGeometry args={[17.5, 2.7, 0.18]} />
+      <mesh position={[-5.5, 1.25, -9.2]} castShadow receiveShadow>
+        <boxGeometry args={[6.4, 2.7, 0.18]} />
+        <meshStandardMaterial color="#f4efe4" roughness={0.9} />
+      </mesh>
+      <mesh position={[5.5, 1.25, -9.2]} castShadow receiveShadow>
+        <boxGeometry args={[6.4, 2.7, 0.18]} />
         <meshStandardMaterial color="#f4efe4" roughness={0.9} />
       </mesh>
       <mesh position={[8.45, 1.25, 0]} castShadow receiveShadow>

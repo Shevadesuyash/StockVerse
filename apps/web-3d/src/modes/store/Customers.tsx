@@ -34,6 +34,6 @@ export function Customers({ disabled }: { disabled: boolean }) {
 
   if (disabled) return null;
   return (
-    <instancedMesh ref={ref} args={[mesh.geometry, mesh.material, matrices.length]} />
+    <instancedMesh ref={ref} args={[mesh.geometry, mesh.material, matrices.length]} dispose={null} />
   );
 }

@@ -7,6 +7,7 @@ import { useStockVerseStore } from '../state/store';
 import { EventFeed } from '../ui/EventFeed';
 import { Legend } from '../ui/Legend';
 import { OverviewPanel } from '../ui/OverviewPanel';
+import { OrderTimeline } from '../ui/OrderTimeline';
 import { SkuPanel } from '../ui/SkuPanel';
 import { ShelfTooltip } from '../ui/ShelfTooltip';
 import { TimeControls } from '../ui/TimeControls';
@@ -62,6 +63,7 @@ export default function App() {
             visibleSkuIds={visibleSkuIds}
             heatmap={heatmap}
             lowQuality={lowQuality}
+            speed={speed}
             hoveredSku={hoveredSku}
             onHover={hoverSku}
             onSelect={selectSku}
@@ -73,6 +75,7 @@ export default function App() {
         <OverviewPanel />
         <Legend />
         <EventFeed />
+        <OrderTimeline />
         <SkuPanel />
         <ShelfTooltip />
         <TimeControls />

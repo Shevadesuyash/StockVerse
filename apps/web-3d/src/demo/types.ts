@@ -75,6 +75,7 @@ export type DemoEvent =
 
 export interface ManualOrder {
   id: string;
+  truckId: string;
   createdDay: number;
   storeId: string;
   sku: string;
@@ -83,10 +84,26 @@ export interface ManualOrder {
 
 export interface PendingReceipt {
   id: string;
+  truckId: string;
   arrivalDay: number;
   storeId: string;
   sku: string;
   qty: number;
+}
+
+export type OrderStatus = 'pending' | 'in_transit' | 'delivered';
+
+export interface DemoOrder {
+  id: string;
+  truckId: string;
+  storeId: string;
+  sku: string;
+  qty: number;
+  createdDay: number;
+  departDay: number;
+  arrivalDay: number;
+  status: OrderStatus;
+  source: 'manual' | 'automatic';
 }
 
 export interface SimulationState {
@@ -95,4 +112,5 @@ export interface SimulationState {
   events: DemoEvent[];
   pendingReceipts: PendingReceipt[];
   manualOrders: ManualOrder[];
+  orders: DemoOrder[];
 }

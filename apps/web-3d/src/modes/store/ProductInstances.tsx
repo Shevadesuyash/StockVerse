@@ -45,22 +45,45 @@ function ProductShapeInstances({ shape, items }: { shape: ProductShape; items: P
   }, [shape]);
   const material = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.48, metalness: shape === 'can' ? 0.16 : 0.02 }), [shape]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const baseMatrices = useRef<THREE.Matrix4[]>([]);
+  const visibleCount = useRef(items.length);
+  const targetCount = useRef(items.length);
 
   useEffect(() => {
     const instanced = mesh.current;
     if (!instanced) return;
-    instanced.count = items.length;
+    targetCount.current = items.length;
     items.forEach((item, index) => {
       dummy.position.set(...item.position);
       dummy.scale.setScalar(item.status === 'critical' ? 1.025 : 1);
       dummy.rotation.set(0, (item.unitIndex % 3) * 0.06, 0);
       dummy.updateMatrix();
+      baseMatrices.current[index] = dummy.matrix.clone();
       instanced.setMatrixAt(index, dummy.matrix);
       instanced.setColorAt(index, new THREE.Color(item.color));
     });
+    instanced.count = Math.ceil(visibleCount.current);
     instanced.instanceMatrix.needsUpdate = true;
     if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
   }, [dummy, items]);
+
+  useFrame((state, delta) => {
+    const instanced = mesh.current;
+    if (!instanced || Math.abs(targetCount.current - visibleCount.current) < 0.01) return;
+    const change = delta * 24;
+    visibleCount.current += Math.sign(targetCount.current - visibleCount.current) * Math.min(change, Math.abs(targetCount.current - visibleCount.current));
+    instanced.count = Math.ceil(visibleCount.current);
+    const lastIndex = Math.floor(visibleCount.current);
+    const fraction = visibleCount.current - lastIndex;
+    if (fraction > 0.01 && baseMatrices.current[lastIndex]) {
+      baseMatrices.current[lastIndex].decompose(dummy.position, dummy.quaternion, dummy.scale);
+      dummy.scale.multiplyScalar(fraction);
+      dummy.updateMatrix();
+      instanced.setMatrixAt(lastIndex, dummy.matrix);
+    }
+    instanced.instanceMatrix.needsUpdate = true;
+    state.invalidate();
+  });
 
   useEffect(() => () => {
     geometry.dispose();
@@ -68,7 +91,7 @@ function ProductShapeInstances({ shape, items }: { shape: ProductShape; items: P
   }, [geometry, material]);
 
   return (
-    <instancedMesh ref={mesh} args={[geometry, material, Math.max(1, items.length)]} castShadow receiveShadow frustumCulled={false}>
+    <instancedMesh ref={mesh} args={[geometry, material, Math.max(1, items.length)]} castShadow receiveShadow frustumCulled={false} dispose={null}>
     </instancedMesh>
   );
 }

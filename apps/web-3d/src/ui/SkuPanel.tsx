@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { forecastSku } from '../lib/forecast';
 import { getStockStatus, STOCK_COLORS } from '../lib/colors';
@@ -15,9 +15,30 @@ export function SkuPanel() {
   const createReplenishment = useStockVerseStore((state) => state.createReplenishment);
   const sku = DEMO_SEED.skus.find((item) => item.id === selectedSkuId);
   const stock = sku ? getStock(DEMO_SEED, simulation, storeId, sku.id) : undefined;
+  const displayStockRef = useRef(stock?.onHand ?? 0);
+  const [displayStock, setDisplayStock] = useState(displayStockRef.current);
   const forecast = useMemo(() => sku ? forecastSku(DEMO_SEED, sku, simulation.day, 14) : [], [sku, simulation.day]);
   const stockHistory = useMemo(() => sku ? getStockHistory(DEMO_SEED, simulation, storeId, sku.id) : [], [simulation, sku, storeId]);
   const event = simulation.events.filter((item) => item.type === 'replenishment_created' && item.storeId === storeId && item.sku === selectedSkuId).at(-1);
+
+  useEffect(() => {
+    if (!stock) return undefined;
+    const start = displayStockRef.current;
+    const target = stock.onHand;
+    if (start === target) return undefined;
+    const startedAt = performance.now();
+    let frame = 0;
+    const animate = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / 720);
+      const eased = 1 - (1 - progress) * (1 - progress);
+      const next = Math.round(start + (target - start) * eased);
+      displayStockRef.current = next;
+      setDisplayStock(next);
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [stock]);
   if (!sku || !stock) return null;
   const demand = averageDemand(DEMO_SEED, sku, storeId, simulation.day);
   const status = getStockStatus(stock.onHand, stock.capacity, demand);
@@ -27,8 +48,8 @@ export function SkuPanel() {
       <div className="sku-panel-head"><div><span className="eyebrow">SKU INSPECTOR · {sku.id}</span><h2>{sku.name}</h2><span className="sku-brand">{sku.brand} <i>·</i> {sku.category}</span></div><button type="button" aria-label="Close SKU details" className="icon-button" onClick={() => selectSku(null)}>×</button></div>
       <div className="stock-card">
         <div className="stock-card-top"><span>ON HAND</span><span className="status-pill" style={{ color: STOCK_COLORS[status], borderColor: `${STOCK_COLORS[status]}66` }}><i style={{ backgroundColor: STOCK_COLORS[status] }} />{status.toUpperCase()}</span></div>
-        <div className="stock-card-value">{stock.onHand}<small> / {stock.capacity} units</small></div>
-        <div className="stock-meter"><span style={{ width: `${Math.min(100, stock.onHand / stock.capacity * 100)}%`, backgroundColor: STOCK_COLORS[status] }} /></div>
+        <div className="stock-card-value" aria-live="polite">{displayStock}<small> / {stock.capacity} units</small></div>
+        <div className="stock-meter"><span style={{ width: `${Math.min(100, displayStock / stock.capacity * 100)}%`, backgroundColor: STOCK_COLORS[status] }} /></div>
         <div className="stock-card-bottom"><span>{daysOfCover.toFixed(1)} days of cover</span><span>{demand.toFixed(1)} units / day</span></div>
       </div>
       <div className="chart-title"><span>14-DAY DEMAND FORECAST</span><span className="chart-unit">UNITS</span></div>

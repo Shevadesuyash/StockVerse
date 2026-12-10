@@ -2,9 +2,11 @@ import { expect, test } from '@playwright/test';
 
 test('demo store renders a canvas and opens SKU details from a shelf', async ({ page }) => {
   const externalRequests: string[] = [];
+  const browserErrors: string[] = [];
   page.on('request', (request) => {
     if (/^https?:\/\//.test(request.url()) && !request.url().startsWith('http://127.0.0.1:4173')) externalRequests.push(request.url());
   });
+  page.on('pageerror', (error) => browserErrors.push(error.message));
 
   await page.goto('/');
   await expect(page.locator('[data-demo-mode="true"]')).toBeVisible();
@@ -20,6 +22,10 @@ test('demo store renders a canvas and opens SKU details from a shelf', async ({ 
 
   await page.getByTestId('shelf-hit').first().click();
   await expect(page.getByTestId('sku-detail-panel')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create replenishment' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create replenishment' }).click();
+  const orderTimeline = page.getByTestId('order-timeline');
+  await expect(orderTimeline).toContainText('pending');
+  await expect(orderTimeline.getByTestId('order-row').first()).toHaveAttribute('data-status', 'pending');
   expect(externalRequests).toEqual([]);
+  expect(browserErrors).toEqual([]);
 });

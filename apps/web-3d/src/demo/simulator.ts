@@ -1,12 +1,12 @@
 import { createRng } from '../lib/random';
 import { DEMO_DAYS } from './seed';
-import type { DemoEvent, DemoSeed, ManualOrder, PendingReceipt, SimulationState, StockRecord } from './types';
+import type { DemoEvent, DemoOrder, DemoSeed, ManualOrder, PendingReceipt, SimulationState, StockRecord } from './types';
 
 const MAX_EVENTS = 500;
 
 export function createInitialSimulation(seed: DemoSeed, manualOrders: ManualOrder[] = []): SimulationState {
   const inventory = Object.fromEntries(seed.initialStock.map((stock) => [`${stock.storeId}:${stock.sku}`, { ...stock }]));
-  const initial: SimulationState = { day: 0, inventory, events: [], pendingReceipts: [], manualOrders };
+  const initial: SimulationState = { day: 0, inventory, events: [], pendingReceipts: [], manualOrders, orders: [] };
   return applyManualOrders(initial, 0);
 }
 
@@ -15,7 +15,11 @@ export function advanceSimulation(seed: DemoSeed, state: SimulationState): Simul
   const day = state.day + 1;
   const inventory = Object.fromEntries(Object.entries(state.inventory).map(([key, stock]) => [key, { ...stock }]));
   let pendingReceipts = [...state.pendingReceipts];
-  const events: DemoEvent[] = [];
+  const arrivalEvents: DemoEvent[] = [];
+  let orders: DemoOrder[] = state.orders.map((order) => ({
+    ...order,
+    status: day >= order.departDay ? 'in_transit' : order.status,
+  }));
 
   for (const receipt of pendingReceipts.filter((item) => item.arrivalDay === day)) {
     const key = `${receipt.storeId}:${receipt.sku}`;
@@ -23,12 +27,14 @@ export function advanceSimulation(seed: DemoSeed, state: SimulationState): Simul
     if (stock) {
       stock.onHand = Math.min(stock.capacity, stock.onHand + receipt.qty);
       stock.available = stock.onHand - stock.reserved;
-      events.push({ id: `${receipt.id}:arrived`, type: 'truck_arrived', day, storeId: receipt.storeId, sku: receipt.sku, qty: receipt.qty });
+      arrivalEvents.push({ id: `${receipt.id}:arrived`, type: 'truck_arrived', day, storeId: receipt.storeId, sku: receipt.sku, qty: receipt.qty });
+      orders = orders.map((order) => order.id === receipt.id ? { ...order, status: 'delivered' } : order);
     }
   }
   pendingReceipts = pendingReceipts.filter((item) => item.arrivalDay > day);
 
-  let next: SimulationState = { ...state, day, inventory, events: [...state.events, ...events], pendingReceipts };
+  const dayEvents: DemoEvent[] = [];
+  let next: SimulationState = { ...state, day, inventory, events: [...state.events, ...arrivalEvents], pendingReceipts, orders };
   next = applyManualOrders(next, day);
 
   for (const store of seed.stores) {
@@ -47,9 +53,9 @@ export function advanceSimulation(seed: DemoSeed, state: SimulationState): Simul
         const sold = Math.min(stock.onHand, qty);
         stock.onHand -= sold;
         stock.available = stock.onHand - stock.reserved;
-        if (sold > 0) events.push({ id: `sale:${day}:${key}`, type: 'sale', day, storeId: store.id, sku: sku.id, qty: sold });
+        if (sold > 0) dayEvents.push({ id: `sale:${day}:${key}`, type: 'sale', day, storeId: store.id, sku: sku.id, qty: sold });
         if (stock.onHand === 0 && sold < qty) {
-          events.push({ id: `stockout:${day}:${key}`, type: 'stockout', day, storeId: store.id, sku: sku.id, qty: 0 });
+          dayEvents.push({ id: `stockout:${day}:${key}`, type: 'stockout', day, storeId: store.id, sku: sku.id, qty: 0 });
         }
       }
 
@@ -58,13 +64,15 @@ export function advanceSimulation(seed: DemoSeed, state: SimulationState): Simul
       if (stock.onHand <= reorderPoint && !hasReceipt) {
         const qtyToOrder = Math.max(8, stock.capacity - stock.onHand);
         const id = `auto:${day}:${key}`;
-        next.pendingReceipts.push({ id, arrivalDay: day + 2, storeId: store.id, sku: sku.id, qty: qtyToOrder });
-        events.push({ id, type: 'replenishment_created', day, storeId: store.id, sku: sku.id, qty: qtyToOrder });
+        const truckId = `truck:${store.id}:${day}`;
+        next.pendingReceipts.push({ id, truckId, arrivalDay: day + 2, storeId: store.id, sku: sku.id, qty: qtyToOrder });
+        next.orders.push({ id, truckId, storeId: store.id, sku: sku.id, qty: qtyToOrder, createdDay: day, departDay: day + 1, arrivalDay: day + 2, status: 'pending', source: 'automatic' });
+        dayEvents.push({ id, type: 'replenishment_created', day, storeId: store.id, sku: sku.id, qty: qtyToOrder });
       }
     }
   }
 
-  return { ...next, events: [...next.events, ...events.filter((event) => event.type !== 'truck_arrived')].slice(-MAX_EVENTS) };
+  return { ...next, events: [...next.events, ...dayEvents].slice(-MAX_EVENTS) };
 }
 
 export function replaySimulation(seed: DemoSeed, targetDay: number, manualOrders: ManualOrder[] = []): SimulationState {
@@ -82,6 +90,7 @@ export function createLocalReplenishment(
 ): SimulationState {
   const order: ManualOrder = {
     id: `manual:${storeId}:${sku}:${state.day}:${state.manualOrders.length + 1}`,
+    truckId: `truck:${storeId}:${state.day}`,
     createdDay: state.day,
     storeId,
     sku,
@@ -108,14 +117,16 @@ function applyManualOrders(state: SimulationState, day: number): SimulationState
   if (matching.length === 0) return state;
   const pendingReceipts: PendingReceipt[] = [...state.pendingReceipts];
   const events: DemoEvent[] = [...state.events];
+  const orders: DemoOrder[] = [...state.orders];
   for (const order of matching) {
     const stock = state.inventory[`${order.storeId}:${order.sku}`];
     if (!stock) continue;
     const qty = Math.min(order.qty, Math.max(0, stock.capacity - stock.onHand));
-    pendingReceipts.push({ id: order.id, arrivalDay: day + 2, storeId: order.storeId, sku: order.sku, qty });
+    pendingReceipts.push({ id: order.id, truckId: order.truckId, arrivalDay: day + 2, storeId: order.storeId, sku: order.sku, qty });
     events.push({ id: order.id, type: 'replenishment_created', day, storeId: order.storeId, sku: order.sku, qty });
+    orders.push({ id: order.id, truckId: order.truckId, storeId: order.storeId, sku: order.sku, qty, createdDay: day, departDay: day + 1, arrivalDay: day + 2, status: 'pending', source: 'manual' });
   }
-  return { ...state, pendingReceipts, events: events.slice(-MAX_EVENTS) };
+  return { ...state, pendingReceipts, events: events.slice(-MAX_EVENTS), orders };
 }
 
 export function getDayDate(seed: DemoSeed, day: number): string {

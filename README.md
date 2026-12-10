@@ -28,6 +28,7 @@ Controls:
 - Hover a shelf to see its SKU, stock, and days of cover. Click a shelf to open its forecast and stock panel.
 - Use **Create replenishment** to add a local demo order.
 - Scrub the timeline or use play/pause and the speed selector to simulate daily demand.
+- Orders move through pending, in transit, and delivered in the delivery queue. Playing the simulation animates a truck at the rear loading dock, cartons moving to shelves, and stock filling back up.
 
 ## Phase 1 frontend dependencies
 
