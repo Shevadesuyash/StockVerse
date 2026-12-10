@@ -26,6 +26,8 @@ jobs:
       - run: pnpm --filter @stockverse/web-3d typecheck
       - run: pnpm --filter @stockverse/web-3d test
       - run: pnpm --filter @stockverse/web-3d build
+      - run: pnpm --filter @stockverse/web-3d exec playwright install --with-deps chromium
+      - run: pnpm --filter @stockverse/web-3d test:e2e
 
   forecasting:
     name: forecasting
