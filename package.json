@@ -1,0 +1,11 @@
+{
+  "name": "stockverse",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "lint": "pnpm --filter @stockverse/web-3d lint",
+    "typecheck": "pnpm --filter @stockverse/web-3d typecheck",
+    "test": "pnpm --filter @stockverse/web-3d test",
+    "build": "pnpm --filter @stockverse/web-3d build"
+  }
+}

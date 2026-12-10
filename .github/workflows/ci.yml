@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  web-3d:
+    name: web-3d
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @stockverse/web-3d lint
+      - run: pnpm --filter @stockverse/web-3d typecheck
+      - run: pnpm --filter @stockverse/web-3d test
+      - run: pnpm --filter @stockverse/web-3d build
+
+  forecasting:
+    name: forecasting
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/forecasting
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: services/forecasting/pyproject.toml
+      - run: python -m pip install -e '.[dev]'
+      - run: pytest
+      - run: pyright
+      - run: ruff check
+
+  inventory:
+    name: inventory
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/inventory/pom.xml
+      - run: mvn -B verify
+        working-directory: services/inventory
+
+  routing:
+    name: routing
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/routing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: services/routing/pyproject.toml
+      - run: python -m pip install -e '.[dev]'
+      - run: pytest
+      - run: pyright
+      - run: ruff check
+
+  repo:
+    name: repo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git diff --check
