@@ -1,0 +1,59 @@
+import { create } from 'zustand';
+import { createLocalReplenishment, createInitialSimulation, replaySimulation, advanceSimulation } from '../demo/simulator';
+import { DEMO_SEED, DEMO_DAYS } from '../demo/seed';
+import type { RetailCategory, SimulationState } from '../demo/types';
+
+interface StockVerseState {
+  storeId: string;
+  category: RetailCategory | 'All categories';
+  atRiskOnly: boolean;
+  heatmap: boolean;
+  lowQuality: boolean;
+  selectedSku: string | null;
+  hoveredSku: string | null;
+  playing: boolean;
+  speed: number;
+  simulation: SimulationState;
+  setStore: (storeId: string) => void;
+  setCategory: (category: RetailCategory | 'All categories') => void;
+  setAtRiskOnly: (enabled: boolean) => void;
+  setHeatmap: (enabled: boolean) => void;
+  setLowQuality: (enabled: boolean) => void;
+  selectSku: (sku: string | null) => void;
+  hoverSku: (sku: string | null) => void;
+  seek: (day: number) => void;
+  togglePlaying: () => void;
+  setSpeed: (speed: number) => void;
+  tick: () => void;
+  createReplenishment: (sku: string) => void;
+}
+
+export const useStockVerseStore = create<StockVerseState>((set) => ({
+  storeId: DEMO_SEED.stores[0].id,
+  category: 'All categories',
+  atRiskOnly: false,
+  heatmap: false,
+  lowQuality: false,
+  selectedSku: null,
+  hoveredSku: null,
+  playing: false,
+  speed: 1,
+  simulation: createInitialSimulation(DEMO_SEED),
+  setStore: (storeId) => set({ storeId, selectedSku: null, hoveredSku: null }),
+  setCategory: (category) => set({ category }),
+  setAtRiskOnly: (atRiskOnly) => set({ atRiskOnly }),
+  setHeatmap: (heatmap) => set({ heatmap }),
+  setLowQuality: (lowQuality) => set({ lowQuality }),
+  selectSku: (selectedSku) => set({ selectedSku }),
+  hoverSku: (hoveredSku) => set({ hoveredSku }),
+  seek: (day) => set((state) => ({ simulation: replaySimulation(DEMO_SEED, day, state.simulation.manualOrders) })),
+  togglePlaying: () => set((state) => ({ playing: !state.playing })),
+  setSpeed: (speed) => set({ speed }),
+  tick: () => set((state) => {
+    if (state.simulation.day >= DEMO_DAYS - 1) return { playing: false };
+    return { simulation: advanceSimulation(DEMO_SEED, state.simulation) };
+  }),
+  createReplenishment: (sku) => set((state) => ({
+    simulation: createLocalReplenishment(DEMO_SEED, state.simulation, state.storeId, sku),
+  })),
+}));

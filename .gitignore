@@ -4,6 +4,8 @@ dist/
 *.tsbuildinfo
 coverage/
 .vite/
+playwright-report/
+test-results/
 .env
 .env.*
 !.env.example

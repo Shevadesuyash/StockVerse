@@ -26,3 +26,26 @@ Create the initial StockVerse monorepo structure from Sections 3, 6.5, and 11 of
 - Compose configuration is valid and includes PostgreSQL plus an explicitly marked OSRM placeholder.
 - CI contains independent checks for frontend, forecasting, inventory, and routing.
 - No product features or real routing/data/model behavior are added.
+
+## Phase 1 — Demo mode 3D store
+
+### Objective
+
+Build the frontend's first product experience entirely in deterministic client-side demo mode, using the folder boundaries in `docs/BUILD_GUIDE.md` Section 6.5.
+
+### Implementation sequence
+
+1. Add typed retail demo data and a seeded PRNG/simulator for stores, hub, SKUs, 60 days of history, daily ticks, stock events, forecasts, and local replenishment.
+2. Add pure stock color and shelf-layout helpers with unit tests.
+3. Build a lazy-loaded React Three Fiber store scene with instanced products, store architecture, camera, lighting, hover/click inspection, demand heatmap, and a low-quality mode.
+4. Add Zustand-backed selection, filters, playback, speed, quality, and simulator actions; connect the HUD, SKU details, forecast/history chart, and timeline controls.
+5. Add a Playwright demo-mode smoke test and wire browser installation/test execution into CI.
+6. Update the README with run instructions and controls, then run all requested frontend checks and review the diff.
+
+### Constraints and acceptance
+
+- `VITE_DEMO_MODE=true` is the only supported mode in this phase; the frontend makes no network/backend calls.
+- Use the fixed stock palette, a deterministic PRNG, and `InstancedMesh` rather than one mesh per product; enforce fewer than 3,000 instances and 150 draw calls.
+- Keep the product scene lazy-loaded, use `frameloop="demand"`, cap DPR at 2, and let low quality disable expensive effects.
+- Add no backend or contract changes. Document every new dependency and its purpose in the completion summary.
+- Pass web lint, typecheck, Vitest, production build, Playwright smoke test, and `git diff --check`; report any toolchain limits exactly.
