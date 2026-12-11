@@ -46,4 +46,7 @@ public class InventoryController {
     public ReplenishmentOrder createOrder(@Valid @RequestBody CreateReplenishmentOrderRequest request) {
         return inventory.createOrder(request);
     }
+
+    @PostMapping("/v1/replenishment/orders/{id}/receive")
+    public ReplenishmentOrder receiveOrder(@PathVariable UUID id) { return inventory.receiveOrder(id); }
 }

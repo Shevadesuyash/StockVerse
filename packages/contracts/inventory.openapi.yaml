@@ -125,6 +125,24 @@ paths:
               schema: { $ref: '#/components/schemas/ReplenishmentOrder' }
         '404': { $ref: '#/components/responses/NotFound' }
         '400': { $ref: '#/components/responses/BadRequest' }
+  /v1/replenishment/orders/{id}/receive:
+    post:
+      tags: [Replenishment]
+      operationId: receiveReplenishmentOrder
+      summary: Receive a created replenishment order into store stock
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Order received and stock incremented exactly once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReplenishmentOrder' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   parameters:
     IdempotencyKey:
@@ -244,7 +262,7 @@ components:
         storeId: { type: string }
         sku: { type: string }
         qty: { type: integer, minimum: 1 }
-        status: { type: string, enum: [created] }
+        status: { type: string, enum: [created, received] }
         createdAt: { type: string, format: date-time }
     ApiError:
       type: object

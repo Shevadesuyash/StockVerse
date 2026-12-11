@@ -87,6 +87,20 @@ public class InventoryService {
         return new ReplenishmentOrder(entity.getId(), entity.getStoreId(), entity.getSku(), entity.getQty(), entity.getStatus(), entity.getCreatedAt());
     }
 
+    @Transactional
+    public ReplenishmentOrder receiveOrder(UUID id) {
+        var entity = orders.findByIdForUpdate(id)
+                .orElseThrow(() -> new InventoryNotFoundException("Replenishment order was not found"));
+        if (!entity.getStatus().equals("created")) {
+            throw new ReservationConflictException("Replenishment order has already been received");
+        }
+        int updated = jdbc.update("UPDATE stock SET on_hand = on_hand + ? WHERE store_id = ? AND sku = ?",
+                entity.getQty(), entity.getStoreId(), entity.getSku());
+        if (updated != 1) throw new InventoryNotFoundException("Store or SKU was not found");
+        entity.markReceived();
+        return new ReplenishmentOrder(entity.getId(), entity.getStoreId(), entity.getSku(), entity.getQty(), entity.getStatus(), entity.getCreatedAt());
+    }
+
     private Reservation replay(ReservationEntity entity, CreateReservationRequest request) {
         if (!entity.getStoreId().equals(request.storeId()) || !entity.getSku().equals(request.sku()) || entity.getQty() != request.qty()) {
             throw new ReservationConflictException("Idempotency key was already used for a different request");

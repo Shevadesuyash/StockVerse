@@ -9,14 +9,19 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:live": "node scripts/live-e2e.mjs",
+    "api:generate": "node scripts/generate-api-types.mjs",
+    "api:check": "node scripts/generate-api-types.mjs --check",
     "build": "tsc -b && vite build"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.18.0",
     "@react-three/postprocessing": "^2.19.1",
+    "@tanstack/react-query": "^5.108.7",
     "@types/three": "^0.187.0",
     "maplibre-gl": "^6.21.0",
+    "openapi-fetch": "^0.17.0",
     "r3f-perf": "^7.2.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -34,6 +39,7 @@
     "eslint": "^9.17.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",
+    "openapi-typescript": "^7.13.0",
     "typescript": "~5.6.2",
     "vite": "^6.0.5",
     "vitest": "^2.1.8"

@@ -22,6 +22,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @stockverse/web-3d api:check
       - run: pnpm --filter @stockverse/web-3d lint
       - run: pnpm --filter @stockverse/web-3d typecheck
       - run: pnpm --filter @stockverse/web-3d test
@@ -85,3 +86,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: git diff --check
+
+  live-compose-e2e:
+    name: live-compose-e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @stockverse/web-3d exec playwright install --with-deps chromium
+      - run: docker compose up --build -d --wait --wait-timeout 600
+      - run: pnpm --filter @stockverse/web-3d test:e2e:live
+      - if: always()
+        run: docker compose down

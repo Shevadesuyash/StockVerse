@@ -77,7 +77,7 @@ class InventoryIntegrationTest {
     void flywayAppliesSchemaAndDeterministicSeed() {
         Integer applied = jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = true", Integer.class);
         Integer seedRows = jdbc.queryForObject("SELECT COUNT(*) FROM stock WHERE sku IN ('SKU-001','SKU-002')", Integer.class);
-        assertThat(applied).isGreaterThanOrEqualTo(2);
+        assertThat(applied).isGreaterThanOrEqualTo(3);
         assertThat(seedRows).isEqualTo(6);
     }
 
@@ -118,6 +118,22 @@ class InventoryIntegrationTest {
         UUID id = UUID.fromString(JsonPath.read(response, "$.id"));
         Integer persisted = jdbc.queryForObject("SELECT COUNT(*) FROM replenishment_orders WHERE id = ? AND status = 'created'", Integer.class, id);
         assertThat(persisted).isEqualTo(1);
+    }
+
+    @Test
+    void receivingOrderUpdatesStockExactlyOnce() throws Exception {
+        jdbc.update("INSERT INTO stock(store_id,sku,on_hand,reserved,daily_demand,forecast_error_std,lead_time_days) VALUES ('store-north','TEST-RECEIVE',5,0,1,0,1)");
+        String response = mockMvc.perform(post("/v1/replenishment/orders")
+                        .contentType("application/json")
+                        .content("{\"storeId\":\"store-north\",\"sku\":\"TEST-RECEIVE\",\"qty\":4}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(response, "$.id"));
+        mockMvc.perform(post("/v1/replenishment/orders/{id}/receive", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("received"));
+        assertThat(jdbc.queryForObject("SELECT on_hand FROM stock WHERE store_id='store-north' AND sku='TEST-RECEIVE'", Integer.class)).isEqualTo(9);
+        mockMvc.perform(post("/v1/replenishment/orders/{id}/receive", id)).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT on_hand FROM stock WHERE store_id='store-north' AND sku='TEST-RECEIVE'", Integer.class)).isEqualTo(9);
     }
 
     @Test

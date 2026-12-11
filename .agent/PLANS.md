@@ -156,3 +156,33 @@ Implement a contract-first road matrix and multi-vehicle delivery planner using 
 - Keep route APIs mockable and make tests independent of Docker, the network, and large OSM downloads.
 - Enforce a hard per-request solver time cap and return HTTP 422 when jobs cannot be routed within constraints.
 - Do not modify `apps/web-3d`, `services/inventory`, or `services/forecasting`.
+
+## Phase 7 — Live service integration
+
+### Objective
+
+Connect the existing demo-first web application to forecasting, inventory, and routing through generated contract types and same-origin API paths, while keeping `VITE_DEMO_MODE=true` fully offline and preserving the Phase 0–6 interfaces.
+
+### Service URLs, gateway, and CORS
+
+- The browser uses relative `/api/forecasting`, `/api/inventory`, and `/api/routing` paths only. Vite proxies these paths to `http://127.0.0.1:8000`, `:8080`, and `:8001` during local development.
+- Compose serves the built SPA through an Nginx gateway on port 4173. Nginx routes the same prefixes to `forecasting:8000`, `inventory:8080`, and `routing:8000` on the Compose network and serves SPA fallback routes.
+- Keep browser traffic same-origin, so production does not need wildcard CORS. Do not embed secrets or public API keys in Vite variables. If direct service access is needed for local API docs, allow only explicit localhost origins and the required methods/headers.
+- Inventory uses `SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/stockverse`, and its database credentials come from Compose variables with local-only defaults. Service-to-service URLs remain internal Compose DNS names; browser URLs never depend on those names.
+
+### Implementation sequence
+
+1. Keep the existing forecasting, inventory, and routing OpenAPI files as the source of truth. Add a pinned generator script using `openapi-typescript` to write one checked-in type module per contract under `apps/web-3d/src/api/generated/`, plus a check script/CI step that regenerates to a temporary directory and fails on drift.
+2. Add typed `openapi-fetch` clients with the service prefixes above, a shared TanStack Query provider, and narrowly typed query/mutation hooks. Keep API access out of the demo simulator; `VITE_DEMO_MODE=true` must not create clients, queries, or network requests.
+3. In live mode, query forecast overlays and stock per selected store; submit atomic reservation, TPOP suggestion/order, and route-plan requests using the generated request/response types. Adapt service DTOs at the API boundary into the existing store/scene view models so demo and live UI share components.
+4. Translate created replenishment orders into routing jobs, request a PyVRP plan, and pass returned geometry/ETAs into the existing network truck animation. Show explicit loading, empty, and service-error states without hiding a still-working demo mode.
+5. Add build definitions for forecasting, inventory, and web; complete Compose with postgres, all APIs, the web gateway, service healthchecks, and deterministic seed setup. Seed Postgres through Flyway before inventory becomes healthy; mount/copy the tiny forecasting CSV before forecasting health; run web E2E only after all API healthchecks pass. Keep prepared OSRM data optional and use the routing fixture fallback in CI.
+6. Add Playwright live Compose coverage for Network → Store → SKU forecast → replenishment order → route/stock update, and retain the existing zero-backend demo E2E. Add generated-client drift checking to CI and document URLs, startup/seeding order, demo/live flags, and dependencies.
+7. Run all service checks from `AGENTS.md`, the Compose-backed live E2E, generated-client drift check, and `git diff --check`; record exact outputs and local Docker/browser limitations.
+
+### Constraints and acceptance
+
+- This phase may integrate the already-built Phase 1–6 branches, but its implementation belongs on a feature branch created from `main`; never commit to `main`.
+- Do not alter API shapes to suit the UI; regenerate types from `packages/contracts/*.openapi.yaml` after a contract change.
+- Demo mode remains deterministic and fully standalone with zero backend requests.
+- Keep service credentials in untracked `.env`; only safe placeholders belong in `.env.example`.

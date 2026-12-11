@@ -51,7 +51,7 @@ Use the **Network** and **Store** tabs in the top bar. The Network view shows th
 
 The Spring Boot inventory service uses PostgreSQL and Flyway migrations. Run it with Java 21 and Maven from `services/inventory` using `mvn spring-boot:run`; configure the database with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD`. The local Compose database defaults are in `infra/docker-compose.yml`. `infra/seed/inventory.csv` documents the tiny deterministic starter data, which Flyway also installs for local development and CI.
 
-The service exposes `GET /v1/stores/{id}/stock`, reservation create/commit/release endpoints, TPOP suggestions at `GET /v1/replenishment/suggestions?storeId=...`, replenishment order creation, and `GET /health`. Reservations use one conditional stock update and accept an idempotency key in the request or `Idempotency-Key` header. TPOP safety stock uses z = 1.65 (a one-sided 95% service level). Controllers return DTOs; JPA entities stay internal. `packages/contracts/inventory.openapi.yaml` is the API source of truth, and a test checks route and DTO field drift.
+The service exposes `GET /v1/stores/{id}/stock`, reservation create/commit/release endpoints, TPOP suggestions at `GET /v1/replenishment/suggestions?storeId=...`, replenishment order create/receive endpoints, and `GET /health`. Receiving a created order atomically increments on-hand stock and transitions it exactly once. Reservations use one conditional stock update and accept an idempotency key in the request or `Idempotency-Key` header. TPOP safety stock uses z = 1.65 (a one-sided 95% service level). Controllers return DTOs; JPA entities stay internal. `packages/contracts/inventory.openapi.yaml` is the API source of truth, and a test checks route and DTO field drift.
 
 Inventory verification is `mvn -B verify` from `services/inventory`; it runs Flyway, Testcontainers PostgreSQL integration, contract drift, idempotency, TPOP, and 50-way reservation concurrency checks. The workflow provisions Temurin Java 21 and runs this command.
 
@@ -98,7 +98,7 @@ Endpoints:
 
 ### OSRM MLD setup
 
-Choose a small city/district `.osm.pbf` extract and place it at `infra/osrm-data/region.osm.pbf`. Then run `powershell -ExecutionPolicy Bypass -File infra/osrm/prepare.ps1` to create the OSRM graph with `osrm-extract`, `osrm-partition`, and `osrm-customize`. Start OSRM plus the API with `docker compose --profile routing up --build`; the API is available on port 8001. Extracts and generated OSRM files are ignored by Git. CI uses the checked-in small JSON fixture and never downloads OSM data.
+Choose a small city/district `.osm.pbf` extract and place it at `infra/osrm-data/region.osm.pbf`. Then run `powershell -ExecutionPolicy Bypass -File infra/osrm/prepare.ps1` to create the OSRM graph with `osrm-extract`, `osrm-partition`, and `osrm-customize`. Start OSRM with `docker compose --profile road-data up osrm`; set `ROUTING_OSRM_URL=http://osrm:5000` for the routing container to use it. Extracts and generated OSRM files are ignored by Git. CI uses the checked-in small JSON fixture and never downloads OSM data.
 
 The routing wrapper calls only OSRM `/table` and `/route`; PyVRP assigns vehicles and sequences stops. It never uses `/trip` as a multi-vehicle solver. Set `ROUTING_OSRM_FALLBACK=false` to return 503 when the configured OSRM endpoint is unavailable instead of using the deterministic approximation.
 
@@ -107,3 +107,20 @@ The routing wrapper calls only OSRM `/table` and `/route`; PyVRP assigns vehicle
 - PyVRP (`pyvrp`, MIT) solves capacity, shift, and time-window constrained routes ([license](https://github.com/PyVRP/PyVRP/blob/main/LICENSE.md)).
 - HTTPX (`httpx`, BSD-3-Clause) calls OSRM `/table` and `/route` with a bounded timeout and an injectable client boundary ([license](https://github.com/encode/httpx/blob/master/LICENSE.md)).
 - PyYAML (MIT) is a development dependency used to compare implemented API routes and Pydantic schemas against the OpenAPI contract ([license](https://github.com/yaml/pyyaml/blob/main/LICENSE)).
+
+## Live integration (Phase 7)
+
+Demo mode remains the default for local `pnpm --filter @stockverse/web-3d dev`; it loads seeded data and makes no backend requests. To run the integrated services, copy `.env.example` to an untracked `.env` if you need custom ports, then run `docker compose up --build --wait`. The web app is served at `http://localhost:4173` (or `WEB_PORT`). `WEB_DEMO_MODE=false` builds the Compose web image in live mode; set it to `true` for a backend-free demo image.
+
+The browser calls same-origin `/api/forecasting`, `/api/inventory`, and `/api/routing`. Vite proxies these paths during local development; the Compose Nginx gateway proxies to internal service DNS names. This avoids browser CORS configuration and keeps service URLs and credentials out of client bundles. Inventory waits for PostgreSQL health and applies the Flyway schema and tiny stock seed before becoming healthy. Forecasting includes `infra/seed/forecasting_seed.csv` in its image. Routing uses the deterministic fallback by default; a prepared OSRM graph is optional with `--profile road-data` and `ROUTING_OSRM_URL=http://osrm:5000`.
+
+In live mode, network markers use inventory stock health. Selecting a store opens the 3D shelf view backed by live stock, the 14-day forecast, and TPOP suggestions. The SKU panel can create an atomic reservation or replenishment order. Replenishment orders are sent to the routing planner; the returned GeoJSON route drives a truck marker, and arrival calls the inventory receive endpoint to add the order quantity to on-hand stock exactly once.
+
+Generated TypeScript contracts live in `apps/web-3d/src/api/generated/`. Run `pnpm --filter @stockverse/web-3d api:generate` after changing an OpenAPI file and `pnpm --filter @stockverse/web-3d api:check` to verify there is no generated-client drift. `pnpm --filter @stockverse/web-3d test:e2e:live` runs the live Playwright scenario against an already healthy Compose stack; CI starts that stack before running it.
+
+### Phase 7 web dependencies
+
+- `@tanstack/react-query` caches live service queries and coordinates mutation invalidation.
+- `openapi-fetch` provides typed fetch clients for generated service paths.
+- `openapi-typescript` (development dependency) generates API types from the OpenAPI contracts and powers the drift check.
+- Nginx serves the SPA and acts as the same-origin Compose API gateway; it adds no browser dependency.

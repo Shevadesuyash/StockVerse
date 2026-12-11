@@ -1,0 +1,14 @@
+.git
+.github
+.agents
+.agent
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/target
+**/dist
+.env
+.env.*
+!.env.example
+infra/osrm-data/*.osm.pbf

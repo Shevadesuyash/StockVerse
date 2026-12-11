@@ -40,4 +40,5 @@ public class ReplenishmentOrderEntity {
     public int getQty() { return qty; }
     public String getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
+    public void markReceived() { this.status = "received"; }
 }

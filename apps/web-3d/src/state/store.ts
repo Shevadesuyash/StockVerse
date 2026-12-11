@@ -31,7 +31,7 @@ interface StockVerseState {
 }
 
 export const useStockVerseStore = create<StockVerseState>((set) => ({
-  mode: 'store',
+  mode: import.meta.env.VITE_DEMO_MODE === 'false' ? 'network' : 'store',
   storeId: DEMO_SEED.stores[0].id,
   category: 'All categories',
   atRiskOnly: false,
