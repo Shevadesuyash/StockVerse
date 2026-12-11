@@ -69,9 +69,9 @@ export function Scene({ seed, store, simulation, visibleSkuIds, heatmap, lowQual
       <ProductInstances shelves={shelves} />
       <TruckFleet seed={seed} simulation={simulation} storeId={store.id} speed={speed} lowQuality={lowQuality} />
       <Selection>
-        <Select enabled={shelves.some((shelf) => shelf.status === 'critical')}>
-          <CriticalGlows shelves={shelves.filter((shelf) => shelf.status === 'critical')} />
-        </Select>
+        {!lowQuality && <Select enabled={shelves.some((shelf) => shelf.status === 'critical')}>
+          <CriticalGlows shelves={shelves.filter((shelf) => shelf.status === 'critical')} lowQuality={lowQuality} />
+        </Select>}
         <Effects lowQuality={lowQuality} />
       </Selection>
       <Customers disabled={lowQuality} />

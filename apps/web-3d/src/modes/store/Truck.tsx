@@ -19,12 +19,16 @@ interface TruckAssets {
   glass: THREE.BoxGeometry;
   wheel: THREE.CylinderGeometry;
   carton: THREE.BoxGeometry;
+  lightbar: THREE.BoxGeometry;
+  dockGuide: THREE.BoxGeometry;
   cargoMaterial: THREE.MeshStandardMaterial;
   chassisMaterial: THREE.MeshStandardMaterial;
   cabinMaterial: THREE.MeshStandardMaterial;
   glassMaterial: THREE.MeshStandardMaterial;
   wheelMaterial: THREE.MeshStandardMaterial;
   cartonMaterial: THREE.MeshStandardMaterial;
+  lightbarMaterial: THREE.MeshStandardMaterial;
+  dockGuideMaterial: THREE.MeshBasicMaterial;
 }
 
 export function TruckFleet({ seed, simulation, storeId, speed, lowQuality }: TruckFleetProps) {
@@ -40,8 +44,8 @@ export function TruckFleet({ seed, simulation, storeId, speed, lowQuality }: Tru
   const { invalidate } = useThree();
 
   useEffect(() => () => {
-    assets.cargo.dispose(); assets.chassis.dispose(); assets.cabin.dispose(); assets.glass.dispose(); assets.wheel.dispose(); assets.carton.dispose();
-    assets.cargoMaterial.dispose(); assets.chassisMaterial.dispose(); assets.cabinMaterial.dispose(); assets.glassMaterial.dispose(); assets.wheelMaterial.dispose(); assets.cartonMaterial.dispose();
+    assets.cargo.dispose(); assets.chassis.dispose(); assets.cabin.dispose(); assets.glass.dispose(); assets.wheel.dispose(); assets.carton.dispose(); assets.lightbar.dispose(); assets.dockGuide.dispose();
+    assets.cargoMaterial.dispose(); assets.chassisMaterial.dispose(); assets.cabinMaterial.dispose(); assets.glassMaterial.dispose(); assets.wheelMaterial.dispose(); assets.cartonMaterial.dispose(); assets.lightbarMaterial.dispose(); assets.dockGuideMaterial.dispose();
   }, [assets]);
 
   return (
@@ -69,6 +73,7 @@ function TruckModel({
   const cartonsRef = useRef<THREE.InstancedMesh>(null);
   const progress = useRef(0);
   const previousPhase = useRef<'in_transit' | 'delivered' | null>(null);
+  const previousOrderCount = useRef(orders.length);
   const scratch = useMemo(() => ({
     position: new THREE.Vector3(),
     target: new THREE.Vector3(),
@@ -87,12 +92,13 @@ function TruckModel({
   }, [lowQuality, orders, seed.skus]);
 
   useEffect(() => {
-    if (previousPhase.current !== phase) {
+    if (previousPhase.current !== phase || previousOrderCount.current !== orders.length) {
       previousPhase.current = phase;
+      previousOrderCount.current = orders.length;
       progress.current = 0;
       invalidate();
     }
-  }, [invalidate, phase, truckId]);
+  }, [invalidate, phase, truckId, orders.length]);
 
   useEffect(() => {
     const mesh = cartonsRef.current;
@@ -153,18 +159,12 @@ function TruckModel({
         <mesh geometry={assets.cabin} material={assets.cabinMaterial} position={[0, 0.88, 0.45]} castShadow={!lowQuality} dispose={null} />
         <mesh geometry={assets.glass} material={assets.glassMaterial} position={[0, 0.98, 0.86]} dispose={null} />
         <TruckWheels assets={assets} />
-        <mesh position={[0, 1.4, -0.55]}>
-          <boxGeometry args={[0.58, 0.06, 0.04]} />
-          <meshStandardMaterial color="#eaf2da" emissive="#9cc7a7" emissiveIntensity={0.16} />
-        </mesh>
+        <mesh geometry={assets.lightbar} material={assets.lightbarMaterial} position={[0, 1.4, -0.55]} dispose={null} />
       </group>
       <instancedMesh ref={cartonsRef} args={[assets.carton, assets.cartonMaterial, Math.max(1, cartons.length)]} castShadow={!lowQuality} dispose={null}>
       </instancedMesh>
       <group position={[0.25 * groupIndex, 0, -10.2]}>
-        <mesh position={[0, 0.025, 0]}>
-          <boxGeometry args={[0.12, 0.05, 0.65]} />
-          <meshBasicMaterial color="#ffc857" toneMapped={false} />
-        </mesh>
+        <mesh geometry={assets.dockGuide} material={assets.dockGuideMaterial} position={[0, 0.025, 0]} dispose={null} />
       </group>
     </group>
   );
@@ -199,11 +199,15 @@ function createTruckAssets(): TruckAssets {
     glass: new THREE.BoxGeometry(0.72, 0.32, 0.08),
     wheel: new THREE.CylinderGeometry(0.19, 0.19, 0.13, 10),
     carton: new THREE.BoxGeometry(0.19, 0.18, 0.18),
+    lightbar: new THREE.BoxGeometry(0.58, 0.06, 0.04),
+    dockGuide: new THREE.BoxGeometry(0.12, 0.05, 0.65),
     cargoMaterial: new THREE.MeshStandardMaterial({ color: '#77c294', roughness: 0.68 }),
     chassisMaterial: new THREE.MeshStandardMaterial({ color: '#43574d', roughness: 0.78 }),
     cabinMaterial: new THREE.MeshStandardMaterial({ color: '#f1c27c', roughness: 0.62 }),
     glassMaterial: new THREE.MeshStandardMaterial({ color: '#7fb8b5', metalness: 0.14, roughness: 0.25 }),
     wheelMaterial: new THREE.MeshStandardMaterial({ color: '#36423b', roughness: 0.95 }),
     cartonMaterial: new THREE.MeshStandardMaterial({ roughness: 0.9 }),
+    lightbarMaterial: new THREE.MeshStandardMaterial({ color: '#eaf2da', emissive: '#9cc7a7', emissiveIntensity: 0.16 }),
+    dockGuideMaterial: new THREE.MeshBasicMaterial({ color: '#ffc857', toneMapped: false }),
   };
 }

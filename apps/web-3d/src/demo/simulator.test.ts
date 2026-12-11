@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoSeed } from './seed';
-import { advanceSimulation, createInitialSimulation, createLocalReplenishment, replaySimulation } from './simulator';
+import { advanceSimulation, createInitialSimulation, createLocalReplenishment, getStock, getStockHistory, replaySimulation } from './simulator';
 
 describe('demo simulator', () => {
   it('replays deterministically and depletes stock as days advance', () => {
@@ -45,5 +45,17 @@ describe('demo simulator', () => {
     expect(state.orders.some((order) => order.source === 'automatic')).toBe(true);
     expect(arrival).toBeDefined();
     expect(state.orders.some((order) => order.id === arrival?.id.replace(/:arrived$/, '') && order.status === 'delivered')).toBe(true);
+  });
+
+  it('matches single-pass stock history to day-by-day replay snapshots', () => {
+    const seed = createDemoSeed(42);
+    const state = replaySimulation(seed, 18);
+    const history = getStockHistory(seed, state, seed.stores[0].id, seed.skus[0].id, 7);
+    const expected = Array.from({ length: 7 }, (_, index) => {
+      const day = state.day - 6 + index;
+      const snapshot = replaySimulation(seed, day);
+      return { date: `${String(1 + day).padStart(2, '0')}`, onHand: getStock(seed, snapshot, seed.stores[0].id, seed.skus[0].id).onHand };
+    });
+    expect(history.map((item) => item.onHand)).toEqual(expected.map((item) => item.onHand));
   });
 });

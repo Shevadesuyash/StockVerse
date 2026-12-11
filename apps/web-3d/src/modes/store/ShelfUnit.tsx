@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { getDemandHeatColor, getStockStatus, STOCK_COLORS, type StockStatus } from '../../lib/colors';
 import { getShelfPosition } from '../../lib/shelfLayout';
 import type { DemoSku } from '../../demo/types';
+import { SKU_COUNT } from '../../demo/seed';
 
 export interface ShelfDatum {
   sku: DemoSku;
@@ -37,6 +38,10 @@ export function ShelfUnit({ shelves, heatmap, hoveredSku, onHover, onSelect }: S
 
   useEffect(() => {
     if (!shelfRef.current || !boardsRef.current || !emptyRef.current || !tagRef.current) return;
+    shelfRef.current.count = shelves.length;
+    boardsRef.current.count = shelves.length * 3;
+    emptyRef.current.count = emptyShelves.length;
+    tagRef.current.count = emptyShelves.length;
     shelves.forEach((shelf, index) => {
       const position = getShelfPosition(shelf.skuIndex);
       matrix.compose(new THREE.Vector3(position.x, position.y, position.z), quaternion, new THREE.Vector3(1, 1, 1));
@@ -72,7 +77,7 @@ export function ShelfUnit({ shelves, heatmap, hoveredSku, onHover, onSelect }: S
     <group>
       <instancedMesh
         ref={shelfRef}
-        args={[undefined, undefined, shelves.length]}
+        args={[undefined, undefined, SKU_COUNT]}
         castShadow
         receiveShadow
         onPointerMove={(event) => {
@@ -88,22 +93,20 @@ export function ShelfUnit({ shelves, heatmap, hoveredSku, onHover, onSelect }: S
         <boxGeometry args={[1.08, 1.26, 0.13]} />
         <meshStandardMaterial vertexColors roughness={0.85} />
       </instancedMesh>
-      <instancedMesh ref={boardsRef} args={[undefined, undefined, shelves.length * 3]} castShadow receiveShadow>
+      <instancedMesh ref={boardsRef} args={[undefined, undefined, SKU_COUNT * 3]} castShadow receiveShadow>
         <boxGeometry args={[1.12, 0.045, 0.48]} />
         <meshStandardMaterial color="#eadbc3" roughness={0.75} />
       </instancedMesh>
-      {emptyShelves.length > 0 && (
-        <>
-          <instancedMesh ref={emptyRef} args={[undefined, undefined, emptyShelves.length]}>
+      <>
+          <instancedMesh ref={emptyRef} args={[undefined, undefined, SKU_COUNT]}>
             <boxGeometry args={[1.08, 1.26, 0.13]} />
             <meshBasicMaterial color="#f2f2ef" wireframe transparent opacity={0.3} />
           </instancedMesh>
-          <instancedMesh ref={tagRef} args={[undefined, undefined, emptyShelves.length]}>
+          <instancedMesh ref={tagRef} args={[undefined, undefined, SKU_COUNT]}>
             <boxGeometry args={[1, 1, 1]} />
             <meshBasicMaterial color="#ff5a5f" />
           </instancedMesh>
-        </>
-      )}
+      </>
       {hovered && <HoverOutline shelf={hovered} />}
       {shelves.map((shelf) => {
         const position = getShelfPosition(shelf.skuIndex);

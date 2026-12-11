@@ -105,11 +105,13 @@ export function getStock(seed: DemoSeed, state: SimulationState, storeId: string
 
 export function getStockHistory(seed: DemoSeed, state: SimulationState, storeId: string, sku: string, length = 14) {
   const firstDay = Math.max(0, state.day - length + 1);
-  return Array.from({ length: state.day - firstDay + 1 }, (_, index) => {
-    const day = firstDay + index;
-    const snapshot = replaySimulation(seed, day, state.manualOrders);
-    return { date: getDayDate(seed, day).slice(5), onHand: getStock(seed, snapshot, storeId, sku).onHand };
-  });
+  let snapshot = createInitialSimulation(seed, state.manualOrders);
+  const history: { date: string; onHand: number }[] = [];
+  for (let day = 0; day <= state.day; day += 1) {
+    if (day >= firstDay) history.push({ date: getDayDate(seed, day).slice(5), onHand: getStock(seed, snapshot, storeId, sku).onHand });
+    if (day < state.day) snapshot = advanceSimulation(seed, snapshot);
+  }
+  return history;
 }
 
 function applyManualOrders(state: SimulationState, day: number): SimulationState {
