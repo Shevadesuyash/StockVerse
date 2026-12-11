@@ -134,3 +134,25 @@ Implement a contract-first retail demand forecasting API with strict long-format
 - Keep seed data small, deterministic, and self-contained; tests must not download external datasets or pretrained weights.
 - Use only time-based splits and only promote a model that beats the naive seasonal baseline on held-out seed data.
 - Do not modify `apps/web-3d`, `services/inventory`, or `services/routing`.
+
+## Phase 6 — Routing service
+
+### Objective
+
+Implement a contract-first road matrix and multi-vehicle delivery planner using an OSRM MLD boundary and PyVRP, with deterministic fixtures for tests and offline development.
+
+### Implementation sequence
+
+1. Define health, OSRM matrix, and route-plan request/response schemas in the routing OpenAPI 3.1 contract.
+2. Add a deterministic tiny routing fixture and small-extract OSRM preparation instructions/script; keep map data downloads out of CI.
+3. Implement a configurable OSRM `/table` + `/route` client, deterministic fixture client, and coordinate-hash matrix cache.
+4. Implement bounded PyVRP solving for capacity, vehicle shifts, delivery windows, per-stop ETAs, route geometries, and total distance; reject infeasible inputs and report solver timeouts clearly.
+5. Add API/OpenAPI drift, golden route, matrix-cache, capacity/window, infeasibility, and timeout tests; document setup, endpoints, and dependency/license reasons.
+6. Run routing pytest, Pyright, Ruff, and `git diff --check`, recording exact outputs and any local toolchain limits.
+
+### Constraints and acceptance
+
+- Never use OSRM `/trip` as a multi-vehicle solver; PyVRP performs assignment and sequencing.
+- Keep route APIs mockable and make tests independent of Docker, the network, and large OSM downloads.
+- Enforce a hard per-request solver time cap and return HTTP 422 when jobs cannot be routed within constraints.
+- Do not modify `apps/web-3d`, `services/inventory`, or `services/forecasting`.

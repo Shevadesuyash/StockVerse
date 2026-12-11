@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
-  title: StockVerse Routing API (placeholder)
-  version: 0.1.0
+  title: StockVerse Routing API
+  version: 0.2.0
+  description: Road travel matrices and capacity/time-window constrained delivery plans.
 paths:
   /health:
     get:
+      operationId: health
       summary: Service health
       responses:
         '200':
@@ -12,9 +14,218 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    const: ok
-                required: [status]
+                $ref: '#/components/schemas/HealthResponse'
+  /v1/matrix:
+    post:
+      operationId: createMatrix
+      summary: Get road durations and distances for coordinate pairs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatrixRequest'
+      responses:
+        '200':
+          description: Duration seconds and distance meters in row-major matrices
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatrixResponse'
+        '422':
+          description: Invalid coordinates or matrix size
+  /v1/plan:
+    post:
+      operationId: createPlan
+      summary: Assign delivery jobs to vehicles and plan feasible routes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanRequest'
+      responses:
+        '200':
+          description: Feasible vehicle routes with ETAs, geometry, and distance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanResponse'
+        '422':
+          description: Jobs cannot be routed within capacities, shifts, or time windows
+        '503':
+          description: Road routing data is unavailable
+        '504':
+          description: Solver did not find a feasible plan before maxRuntimeMs
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          const: ok
+      required: [status]
+      additionalProperties: false
+    Coordinate:
+      type: array
+      prefixItems:
+        - type: number
+          minimum: -180
+          maximum: 180
+        - type: number
+          minimum: -90
+          maximum: 90
+      items: false
+      minItems: 2
+      maxItems: 2
+      description: Longitude and latitude in WGS84 order.
+    MatrixRequest:
+      type: object
+      properties:
+        coords:
+          type: array
+          minItems: 2
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Coordinate'
+      required: [coords]
+      additionalProperties: false
+    MatrixResponse:
+      type: object
+      properties:
+        durations:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              minimum: 0
+        distances:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+              minimum: 0
+      required: [durations, distances]
+      additionalProperties: false
+    TimeWindow:
+      type: object
+      properties:
+        start:
+          type: number
+          minimum: 0
+          maximum: 1440
+        end:
+          type: number
+          minimum: 0
+          maximum: 1440
+      required: [start, end]
+      additionalProperties: false
+    Vehicle:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        capacity:
+          type: integer
+          minimum: 1
+        shift:
+          $ref: '#/components/schemas/TimeWindow'
+      required: [id, capacity, shift]
+      additionalProperties: false
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        loc:
+          $ref: '#/components/schemas/Coordinate'
+        demand:
+          type: integer
+          minimum: 1
+        window:
+          anyOf:
+            - $ref: '#/components/schemas/TimeWindow'
+            - type: 'null'
+      required: [id, loc, demand]
+      additionalProperties: false
+    PlanRequest:
+      type: object
+      properties:
+        depot:
+          $ref: '#/components/schemas/Coordinate'
+        vehicles:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/Vehicle'
+        jobs:
+          type: array
+          minItems: 1
+          maxItems: 99
+          items:
+            $ref: '#/components/schemas/Job'
+        maxRuntimeMs:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 250
+      required: [depot, vehicles, jobs]
+      additionalProperties: false
+    Stop:
+      type: object
+      properties:
+        jobId:
+          type: string
+        loc:
+          $ref: '#/components/schemas/Coordinate'
+      required: [jobId, loc]
+      additionalProperties: false
+    LineString:
+      type: object
+      properties:
+        type:
+          type: string
+          const: LineString
+        coordinates:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/Coordinate'
+      required: [type, coordinates]
+      additionalProperties: false
+    VehicleRoute:
+      type: object
+      properties:
+        vehicleId:
+          type: string
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stop'
+        geometry:
+          $ref: '#/components/schemas/LineString'
+        etaPerStop:
+          type: array
+          items:
+            type: number
+            minimum: 0
+        totalKm:
+          type: number
+          minimum: 0
+      required: [vehicleId, stops, geometry, etaPerStop, totalKm]
+      additionalProperties: false
+    PlanResponse:
+      type: object
+      properties:
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleRoute'
+      required: [routes]
+      additionalProperties: false

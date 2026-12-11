@@ -1,0 +1,26 @@
+{
+  "name": "single-stop-city-delivery",
+  "response": {
+    "routes": [
+      {
+        "vehicleId": "van-1",
+        "stops": [
+          {
+            "jobId": "delivery-1",
+            "loc": [-122.41, 37.77]
+          }
+        ],
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [-122.42, 37.77],
+            [-122.41, 37.77],
+            [-122.42, 37.77]
+          ]
+        },
+        "etaPerStop": [481.75],
+        "totalKm": 2.11
+      }
+    ]
+  }
+}

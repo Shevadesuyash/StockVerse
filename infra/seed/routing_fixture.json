@@ -1,0 +1,23 @@
+{
+  "name": "single-stop-city-delivery",
+  "description": "Small deterministic fixture; no map extract or external service is needed for tests.",
+  "request": {
+    "depot": [-122.42, 37.77],
+    "vehicles": [
+      {
+        "id": "van-1",
+        "capacity": 8,
+        "shift": {"start": 480, "end": 600}
+      }
+    ],
+    "jobs": [
+      {
+        "id": "delivery-1",
+        "loc": [-122.41, 37.77],
+        "demand": 2,
+        "window": {"start": 480, "end": 540}
+      }
+    ],
+    "maxRuntimeMs": 250
+  }
+}

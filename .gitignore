@@ -35,3 +35,4 @@ target/
 *.jar
 *.war
 *.osrm*
+/infra/osrm-data/*.osm.pbf

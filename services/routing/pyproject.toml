@@ -2,10 +2,15 @@
 name = "stockverse-routing"
 version = "0.1.0"
 requires-python = ">=3.11,<3.12"
-dependencies = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1"]
+dependencies = [
+    "fastapi>=0.115,<0.116",
+    "httpx>=0.28,<1",
+    "pyvrp>=0.14,<0.15",
+    "uvicorn[standard]>=0.34,<1",
+]
 
 [project.optional-dependencies]
-dev = ["httpx>=0.28,<1", "pyright>=1.1.390,<2", "pytest>=8.3,<9", "ruff>=0.8,<1"]
+dev = ["pyright>=1.1.390,<2", "pytest>=8.3,<9", "pyyaml>=6.0,<7", "ruff>=0.8,<1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

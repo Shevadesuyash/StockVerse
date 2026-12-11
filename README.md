@@ -85,3 +85,25 @@ The pipeline checks seasonal naive first, then StatsForecast AutoETS and MLForec
 - NumPy and pandas provide numeric metrics and long-format date/dataframe operations.
 - `pandas-stubs` adds typed pandas APIs so Pyright can check the adapter and forecasting pipeline under strict mode.
 - PyYAML is a development dependency used by the test that compares routes and Pydantic schemas to the OpenAPI source contract.
+
+## Routing service (Phase 6)
+
+From `services/routing`, install with `python -m pip install -e '.[dev]'`, run with `uvicorn app.main:app --reload`, and verify with `pytest`, `pyright`, and `ruff check`. Without `ROUTING_OSRM_URL`, the service uses a deterministic great-circle fallback for offline development. Tests inject this fixture directly and never start Docker or download map data.
+
+Endpoints:
+
+- `GET /health` reports service health.
+- `POST /v1/matrix` accepts WGS84 `coords` as `[longitude, latitude]` pairs and returns row-major travel `durations` in seconds and `distances` in meters. Results are cached by coordinate hash.
+- `POST /v1/plan` accepts a depot, vehicles with integer capacity and shift windows, and jobs with demand and optional delivery windows. `shift`/`window` values are minutes after midnight. The response gives ordered stops, a GeoJSON LineString, service-start ETAs in minutes after midnight, and `totalKm`. `maxRuntimeMs` is capped at 500 ms; infeasible plans return 422 and solver timeouts return 504.
+
+### OSRM MLD setup
+
+Choose a small city/district `.osm.pbf` extract and place it at `infra/osrm-data/region.osm.pbf`. Then run `powershell -ExecutionPolicy Bypass -File infra/osrm/prepare.ps1` to create the OSRM graph with `osrm-extract`, `osrm-partition`, and `osrm-customize`. Start OSRM plus the API with `docker compose --profile routing up --build`; the API is available on port 8001. Extracts and generated OSRM files are ignored by Git. CI uses the checked-in small JSON fixture and never downloads OSM data.
+
+The routing wrapper calls only OSRM `/table` and `/route`; PyVRP assigns vehicles and sequences stops. It never uses `/trip` as a multi-vehicle solver. Set `ROUTING_OSRM_FALLBACK=false` to return 503 when the configured OSRM endpoint is unavailable instead of using the deterministic approximation.
+
+### Phase 6 routing dependencies
+
+- PyVRP (`pyvrp`, MIT) solves capacity, shift, and time-window constrained routes ([license](https://github.com/PyVRP/PyVRP/blob/main/LICENSE.md)).
+- HTTPX (`httpx`, BSD-3-Clause) calls OSRM `/table` and `/route` with a bounded timeout and an injectable client boundary ([license](https://github.com/encode/httpx/blob/master/LICENSE.md)).
+- PyYAML (MIT) is a development dependency used to compare implemented API routes and Pydantic schemas against the OpenAPI contract ([license](https://github.com/yaml/pyyaml/blob/main/LICENSE)).
