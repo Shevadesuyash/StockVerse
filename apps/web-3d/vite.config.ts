@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    exclude: ['maplibre-gl'],
+  },
   define: {
     'import.meta.env.VITE_DEMO_MODE': JSON.stringify('true'),
   },

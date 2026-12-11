@@ -1,6 +1,6 @@
 # StockVerse
 
-StockVerse is a 3D AI supply chain platform. The repository contains the Phase 0 service scaffold and the Phase 1 client-side 3D store demo. Backend services still expose health endpoints only.
+StockVerse is a 3D AI supply chain platform. The repository contains the Phase 0 service scaffold and the Phase 1–3 client-side demo, including the 3D store, delivery dock, and network view. Backend services still expose health endpoints only.
 
 ## Local development
 
@@ -38,3 +38,11 @@ Controls:
 - Recharts draws the demand forecast and stock history.
 - r3f-perf displays draw-call and frame diagnostics during development.
 - Playwright runs the browser smoke test against Chromium/WebGL.
+
+## Phase 3: Network mode
+
+Use the **Network** and **Store** tabs in the top bar. The Network view shows the distribution hub, three store cards, aggregate stock health, schematic delivery routes, and trucks for orders currently in transit. Store cards fly the map toward that location, then open that exact store in the 3D Store mode. The map footer displays the required `© OpenStreetMap contributors` attribution; routes and the muted basemap are generated locally for this offline-safe demo. No tile provider, API key, backend, or external request is used.
+
+### Phase 3 frontend dependency
+
+- MapLibre GL JS (`maplibre-gl`) supplies the interactive map canvas, GeoJSON route layers, navigation controls, and marker positioning. The map is lazy-loaded as a separate chunk and uses a local style so demo mode works without network access.

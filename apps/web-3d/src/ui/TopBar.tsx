@@ -2,6 +2,8 @@ import { RETAIL_CATEGORIES } from '../demo/types';
 import { useStockVerseStore } from '../state/store';
 
 export function TopBar() {
+  const mode = useStockVerseStore((state) => state.mode);
+  const setMode = useStockVerseStore((state) => state.setMode);
   const storeId = useStockVerseStore((state) => state.storeId);
   const category = useStockVerseStore((state) => state.category);
   const atRiskOnly = useStockVerseStore((state) => state.atRiskOnly);
@@ -20,6 +22,13 @@ export function TopBar() {
         <span><strong>stockverse</strong><small>RETAIL CONTROL TOWER</small></span>
       </a>
       <div className="topbar-divider" />
+      <nav className="mode-tabs" aria-label="View mode">
+        <button type="button" className={`mode-tab ${mode === 'network' ? 'active' : ''}`} aria-pressed={mode === 'network'} onClick={() => setMode('network')}>Network</button>
+        <button type="button" className={`mode-tab ${mode === 'store' ? 'active' : ''}`} aria-pressed={mode === 'store'} onClick={() => setMode('store')}>Store</button>
+        <button type="button" className="mode-tab disabled" disabled title="Coming soon">Warehouse</button>
+        <button type="button" className="mode-tab disabled" disabled title="Coming soon">Truck</button>
+      </nav>
+      {mode === 'store' && <>
       <label className="select-control">
         <span>STORE</span>
         <select aria-label="Store" value={storeId} onChange={(event) => setStore(event.target.value)}>
@@ -40,6 +49,7 @@ export function TopBar() {
         <Toggle label="Demand heat" active={heatmap} onChange={setHeatmap} icon="◉" />
         <Toggle label="Low quality" active={lowQuality} onChange={setLowQuality} icon="◌" />
       </div>
+      </>}
       <div className="mode-pill"><span className="live-dot" /> DEMO MODE</div>
     </header>
   );

@@ -31,6 +31,10 @@ button { color: inherit; }
 .brand-lockup strong { display: block; font-family: 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.08; letter-spacing: -.06em; }
 .brand-lockup small { display: block; margin-top: 4px; color: #96a89c; font: 8px var(--mono); letter-spacing: .12em; }
 .topbar-divider { width: 1px; height: 35px; background: #ffffff1d; }
+.mode-tabs { display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid #ffffff12; border-radius: 11px; background: #ffffff08; }
+.mode-tab { padding: 8px 11px; border: 1px solid transparent; border-radius: 8px; color: #aebbb2; background: transparent; font-size: 10px; cursor: pointer; white-space: nowrap; }
+.mode-tab.active { color: #d8f4e2; background: #8ad7ae18; border-color: #8ad7ae38; }
+.mode-tab:disabled { color: #718077; cursor: not-allowed; }
 .select-control { display: flex; flex-direction: column; gap: 4px; min-width: 142px; }
 .select-control > span { font-size: 8px; color: #87978e; }
 .select-control select, .speed-select select { appearance: none; color: #e6ece6; background: transparent; border: 0; outline: 0; cursor: pointer; font-size: 12px; font-weight: 600; padding: 0 18px 0 0; background-image: linear-gradient(45deg,transparent 50%,#9caea3 50%),linear-gradient(135deg,#9caea3 50%,transparent 50%); background-position: calc(100% - 5px) 5px,100% 5px; background-size: 5px 5px,5px 5px; background-repeat: no-repeat; }
@@ -125,6 +129,26 @@ button { color: inherit; }
 .tooltip-swatch { width: 9px; height: 28px; border-radius: 5px; }.shelf-tooltip > span:nth-child(2) { min-width: 110px; }.shelf-tooltip strong { display: block; color: #f3f6ef; font-size: 10px; }.shelf-tooltip small { display: block; margin-top: 3px; color: #96a99c; font: 7px var(--mono); }.tooltip-stock, .tooltip-cover { min-width: 43px; text-align: right; }
 .store-sign { display: flex; flex-direction: column; min-width: 132px; padding: 8px 12px; border: 1px solid #ffffff66; border-radius: 8px; color: #f2f5ea; background: #284a3d; box-shadow: 0 6px 15px #253d3055; text-align: center; font: 700 11px 'Segoe UI',sans-serif; letter-spacing: .08em; }.store-sign small { margin-top: 4px; color: #b7d5c0; font: 6px var(--mono); letter-spacing: .1em; }
 .dock-sign { display: flex; flex-direction: column; min-width: 120px; padding: 7px 10px; border: 1px solid #ffffff55; border-radius: 7px; color: #f0f3e8; background: #455b50; box-shadow: 0 4px 12px #17261f66; text-align: center; font: 700 9px 'Segoe UI',sans-serif; letter-spacing: .1em; }.dock-sign small { margin-top: 3px; color: #c3d1c1; font: 6px var(--mono); letter-spacing: .08em; }
+
+.network-view { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #dce8dd; pointer-events: auto; }
+.network-map { position: absolute; inset: 0; }
+.network-heading { position: absolute; top: 112px; left: 24px; width: 300px; padding: 19px 20px; border-radius: 16px; color: #edf4ec; pointer-events: none; }
+.network-heading h1 { margin: 12px 0 7px; font: 700 22px 'Segoe UI',sans-serif; letter-spacing: -.055em; }.network-heading h1 em { color: #a5dbb8; font-style: normal; }
+.network-heading p { margin: 0; color: #aebdb2; font-size: 10px; line-height: 1.5; }
+.network-map-legend { position: absolute; left: 24px; bottom: 29px; display: flex; gap: 14px; padding: 12px 14px; border-radius: 12px; pointer-events: none; }
+.network-map-legend span { display: flex; align-items: center; gap: 6px; color: #ccd8ce; font-size: 9px; }.network-map-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.network-attribution { position: absolute; right: 13px; bottom: 8px; padding: 4px 7px; border-radius: 4px; color: #283a31; background: #f4f7eddb; font: 9px 'Segoe UI',sans-serif; pointer-events: auto; }.network-attribution span { padding: 0 4px; color: #77877c; }
+.network-route-fallback { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; }.network-route-fallback path { fill: none; stroke-width: .45; stroke-dasharray: 1.2 .9; opacity: .68; filter: drop-shadow(0 1px 1px #fff); }
+.network-hub-marker { position: absolute; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 2px solid #f4f0d7; border-radius: 8px; color: #f4f0d7; background: #40564b; box-shadow: 0 4px 12px #223b2c66; font: 700 8px var(--mono); white-space: nowrap; transform: translate(-50%,-50%); pointer-events: none; }.network-hub-marker span { color: #ffc857; font-size: 13px; }
+.network-store-marker { width: 218px; }
+.network-store-button { position: relative; display: flex; align-items: center; width: 100%; padding: 0; border: 0; color: #24372d; background: transparent; text-align: left; cursor: pointer; }
+.network-store-overlay { position: absolute; z-index: 2; width: 218px; transform: translate(-50%,-50%); }
+.network-marker-pin { position: absolute; z-index: 2; left: 12px; top: 12px; width: 15px; height: 15px; border: 3px solid #fff; border-radius: 50%; background: var(--health-color); box-shadow: 0 2px 9px #25382c66; }
+.network-store-card { display: flex; flex-direction: column; width: 100%; padding: 9px 10px 9px 35px; border: 1px solid #ffffffc9; border-radius: 10px; background: #f7f8eff0; box-shadow: 0 5px 18px #344d3a38; transition: transform .16s ease, box-shadow .16s ease; }
+.network-store-button:hover .network-store-card, .network-store-button:focus-visible .network-store-card { transform: translateY(-2px); box-shadow: 0 8px 22px #344d3a66; }.network-store-button:focus-visible { outline: 2px solid #466c54; border-radius: 11px; }
+.network-store-card strong { color: #263c30; font: 700 11px 'Segoe UI',sans-serif; }.network-store-card small { margin-top: 2px; color: #6b7e70; font: 8px var(--mono); }.network-health-summary, .network-inbound { margin-top: 6px; color: #405b48; font: 7px var(--mono); }.network-inbound { margin-top: 3px; color: #768679; }
+.network-truck-marker { display: grid; place-items: center; width: 25px; height: 25px; border: 2px solid #fff8df; border-radius: 8px; color: #4a3521; background: #ffc857; box-shadow: 0 2px 10px #24372d88; font-size: 12px; }
+.maplibregl-ctrl-group { overflow: hidden; border-radius: 9px !important; box-shadow: 0 3px 12px #344d3a2e !important; }
 
 @media (max-width: 1120px) {
   .topbar { left: 14px; right: 14px; gap: 12px; padding: 0 12px; }.brand-lockup { min-width: 150px; }.topbar-toggles { gap: 2px; }.toggle-button { padding: 8px; }.toggle-button:not(.active) { color: #b7c2b8; }

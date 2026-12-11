@@ -15,8 +15,10 @@ import { TopBar } from '../ui/TopBar';
 import './app.css';
 
 const StoreCanvas = lazy(() => import('../modes/store/StoreCanvas').then((module) => ({ default: module.StoreCanvas })));
+const NetworkMap = lazy(() => import('../modes/network/NetworkMap').then((module) => ({ default: module.NetworkMap })));
 
 export default function App() {
+  const mode = useStockVerseStore((state) => state.mode);
   const storeId = useStockVerseStore((state) => state.storeId);
   const category = useStockVerseStore((state) => state.category);
   const atRiskOnly = useStockVerseStore((state) => state.atRiskOnly);
@@ -50,6 +52,16 @@ export default function App() {
     const interval = window.setInterval(tick, Math.max(100, 1000 / speed));
     return () => window.clearInterval(interval);
   }, [playing, speed, tick]);
+
+  if (mode === 'network') {
+    return <main className="app-shell" data-demo-mode={import.meta.env.VITE_DEMO_MODE}>
+      <div className="scene-backdrop" />
+      <Suspense fallback={<div className="canvas-loading">Plotting demo routes…</div>}>
+        <NetworkMap />
+      </Suspense>
+      <div className="interface-layer"><TopBar /></div>
+    </main>;
+  }
 
   return (
     <main className="app-shell" data-demo-mode={import.meta.env.VITE_DEMO_MODE}>

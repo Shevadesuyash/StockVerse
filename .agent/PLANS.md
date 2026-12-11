@@ -70,3 +70,24 @@ Animate local replenishment orders through a visible back-of-store loading dock 
 - Keep all order, inventory, and animation behavior client-side in demo mode; do not change contracts or backend services.
 - Share memoized model assets, keep the whole scene below 150 draw calls, and leave R3F in demand mode while idle.
 - The timeline reflects automatic and manual replenishments; each delivered order has a corresponding `truck_arrived` event.
+
+## Phase 3 — Network map mode
+
+### Objective
+
+Add a lazy-loaded MapLibre network view in demo mode, showing the hub, store stock health, delivery routes, and active trucks, with a store selection transition into the existing 3D scene.
+
+### Implementation sequence
+
+1. Add map/store mode state and navigation while preserving the selected store in the shared demo state.
+2. Add pure helpers for aggregate stock health and route interpolation, with focused unit tests.
+3. Add a separate lazy MapLibre chunk using a locally defined style, GeoJSON hub/store routes, attributed map UI, and order-synchronized truck motion without external tile/API calls.
+4. Extend browser coverage for mode switching, markers, attribution, store fly-in, and the existing WebGL store view; update README usage and dependency rationale.
+5. Run lint, typecheck, unit tests, production build and bundle gzip inspection, Playwright smoke, and `git diff --check`.
+
+### Constraints and acceptance
+
+- Keep `VITE_DEMO_MODE=true` and zero backend/network calls; do not change contracts or services.
+- Lazy-load the network map independently and keep initial gzipped JS below 400 KB excluding Three; do not increase the StoreCanvas chunk.
+- Show `© OpenStreetMap contributors`, use the fixed stock palette, and animate only active demo orders.
+- Keep the map stable with offline/sandboxed browsers and verify both Network → Store and existing Store interactions.

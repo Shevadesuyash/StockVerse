@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('demo store renders a canvas and opens SKU details from a shelf', async ({ page }) => {
+  test.setTimeout(120_000);
   const externalRequests: string[] = [];
   const browserErrors: string[] = [];
   const consoleErrors: string[] = [];
@@ -28,6 +29,16 @@ test('demo store renders a canvas and opens SKU details from a shelf', async ({ 
   const orderTimeline = page.getByTestId('order-timeline');
   await expect(orderTimeline).toContainText('pending');
   await expect(orderTimeline.getByTestId('order-row').first()).toHaveAttribute('data-status', 'pending');
+
+  await page.getByRole('button', { name: 'Network', exact: true }).click();
+  await expect(page.getByTestId('network-map')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('network-store-marker')).toHaveCount(3, { timeout: 60_000 });
+  await expect(page.getByText('© OpenStreetMap contributors')).toBeVisible();
+  await page.getByRole('button', { name: 'Fly to North Market' }).click();
+  await expect(page.getByRole('button', { name: 'Store', exact: true })).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await expect(page.locator('[data-testid="store-scene"] canvas')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('combobox', { name: 'Store' })).toHaveValue('store-north');
+
   expect(externalRequests).toEqual([]);
   expect(browserErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);

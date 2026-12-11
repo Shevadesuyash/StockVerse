@@ -4,6 +4,7 @@ import { DEMO_SEED, DEMO_DAYS } from '../demo/seed';
 import type { RetailCategory, SimulationState } from '../demo/types';
 
 interface StockVerseState {
+  mode: 'network' | 'store';
   storeId: string;
   category: RetailCategory | 'All categories';
   atRiskOnly: boolean;
@@ -15,6 +16,7 @@ interface StockVerseState {
   speed: number;
   simulation: SimulationState;
   setStore: (storeId: string) => void;
+  setMode: (mode: 'network' | 'store') => void;
   setCategory: (category: RetailCategory | 'All categories') => void;
   setAtRiskOnly: (enabled: boolean) => void;
   setHeatmap: (enabled: boolean) => void;
@@ -29,6 +31,7 @@ interface StockVerseState {
 }
 
 export const useStockVerseStore = create<StockVerseState>((set) => ({
+  mode: 'store',
   storeId: DEMO_SEED.stores[0].id,
   category: 'All categories',
   atRiskOnly: false,
@@ -40,6 +43,7 @@ export const useStockVerseStore = create<StockVerseState>((set) => ({
   speed: 1,
   simulation: createInitialSimulation(DEMO_SEED),
   setStore: (storeId) => set({ storeId, selectedSku: null, hoveredSku: null }),
+  setMode: (mode) => set({ mode }),
   setCategory: (category) => set({ category }),
   setAtRiskOnly: (atRiskOnly) => set({ atRiskOnly }),
   setHeatmap: (heatmap) => set({ heatmap }),
