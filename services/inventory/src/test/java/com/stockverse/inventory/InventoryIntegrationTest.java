@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +27,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers(disabledWithoutDocker = true)
+@Testcontainers
 class InventoryIntegrationTest {
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -45,7 +46,31 @@ class InventoryIntegrationTest {
     void cleanTestRows() {
         jdbc.update("DELETE FROM reservations WHERE idempotency_key LIKE 'test-%'");
         jdbc.update("DELETE FROM scheduled_receipts WHERE sku LIKE 'TEST-%'");
+        jdbc.update("DELETE FROM replenishment_orders WHERE sku LIKE 'TEST-%'");
         jdbc.update("DELETE FROM stock WHERE sku LIKE 'TEST-%'");
+    }
+
+    @Test
+    void stockEndpointReturnsSeededSkusWithContractFields() throws Exception {
+        mockMvc.perform(get("/v1/stores/store-north/stock"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.storeId").value("store-north"))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].sku").isString())
+                .andExpect(jsonPath("$.items[0].onHand").isNumber())
+                .andExpect(jsonPath("$.items[0].reserved").isNumber())
+                .andExpect(jsonPath("$.items[0].available").isNumber())
+                .andExpect(jsonPath("$.items[0].daysOfCover").isNumber())
+                .andExpect(jsonPath("$.items[0].status").isString());
+    }
+
+    @Test
+    void zeroDemandAndZeroAvailableStockIsCriticalWithoutInfinity() throws Exception {
+        jdbc.update("INSERT INTO stock(store_id,sku,on_hand,reserved,daily_demand,forecast_error_std,lead_time_days) VALUES ('store-north','TEST-ZERO',0,0,0,0,1)");
+        mockMvc.perform(get("/v1/stores/store-north/stock"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.sku == 'TEST-ZERO')].daysOfCover").value(List.of(0.0)))
+                .andExpect(jsonPath("$.items[?(@.sku == 'TEST-ZERO')].status").value(List.of("critical")));
     }
 
     @Test
@@ -66,6 +91,10 @@ class InventoryIntegrationTest {
         assertThat(replay).isEqualTo(first);
         Integer reserved = jdbc.queryForObject("SELECT reserved FROM stock WHERE store_id='store-north' AND sku='SKU-001'", Integer.class);
         assertThat(reserved).isEqualTo(2);
+
+        var conflictingRequest = "{\"storeId\":\"store-north\",\"sku\":\"SKU-001\",\"qty\":3,\"idempotencyKey\":\"test-replay\"}";
+        mockMvc.perform(post("/v1/reservations").contentType("application/json").content(conflictingRequest))
+                .andExpect(status().isConflict());
     }
 
     @Test
@@ -75,6 +104,20 @@ class InventoryIntegrationTest {
         String response = mockMvc.perform(get("/v1/replenishment/suggestions").param("storeId", "store-north"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(response).contains("TEST-TPOP", "\"projectedAvailable\":7.00", "\"safetyStock\":4.67", "\"suggestedQty\":0");
+    }
+
+    @Test
+    void replenishmentOrderReturnsCreatedAndPersists() throws Exception {
+        jdbc.update("INSERT INTO stock(store_id,sku,on_hand,reserved,daily_demand,forecast_error_std,lead_time_days) VALUES ('store-north','TEST-ORDER',5,0,1,0,1)");
+        String response = mockMvc.perform(post("/v1/replenishment/orders")
+                        .contentType("application/json")
+                        .content("{\"storeId\":\"store-north\",\"sku\":\"TEST-ORDER\",\"qty\":4}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("created"))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(response, "$.id"));
+        Integer persisted = jdbc.queryForObject("SELECT COUNT(*) FROM replenishment_orders WHERE id = ? AND status = 'created'", Integer.class, id);
+        assertThat(persisted).isEqualTo(1);
     }
 
     @Test

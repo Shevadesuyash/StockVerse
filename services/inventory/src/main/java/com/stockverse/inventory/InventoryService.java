@@ -2,7 +2,6 @@ package com.stockverse.inventory;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -34,10 +33,11 @@ public class InventoryService {
                     int onHand = rs.getInt("on_hand");
                     int reserved = rs.getInt("reserved");
                     double demand = rs.getBigDecimal("daily_demand").doubleValue();
-                    double cover = demand <= 0 ? Double.MAX_VALUE : Math.max(0, onHand - reserved) / demand;
-                    String status = cover <= 2 ? "critical" : cover <= 7 ? "low" : "healthy";
+                    int available = Math.max(0, onHand - reserved);
+                    double cover = available == 0 ? 0.0 : demand <= 0 ? 999.0 : available / demand;
+                    String status = available == 0 || cover <= 2 ? "critical" : cover <= 7 ? "low" : "healthy";
                     return new StockItem(rs.getString("store_id"), rs.getString("sku"), onHand, reserved,
-                            onHand - reserved, cover, status);
+                            available, cover, status);
                 }, storeId);
         return new StockListResponse(storeId, items);
     }

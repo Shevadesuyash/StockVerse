@@ -12,13 +12,13 @@ import jakarta.persistence.Table;
 public class ReplenishmentOrderEntity {
     @Id
     private UUID id;
-    @Column(name = "store_id", nullable = false)
+    @Column(name = "store_id", nullable = false, length = 80)
     private String storeId;
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 80)
     private String sku;
     @Column(nullable = false)
     private int qty;
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private String status;
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
