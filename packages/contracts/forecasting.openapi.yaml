@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
-  title: StockVerse Forecasting API (placeholder)
-  version: 0.1.0
+  title: StockVerse Forecasting API
+  version: 0.2.0
+  description: Retail demand forecasts and time-based model evaluation metrics.
 paths:
   /health:
     get:
+      operationId: health
       summary: Service health
       responses:
         '200':
@@ -12,9 +14,191 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    const: ok
-                required: [status]
+                $ref: '#/components/schemas/HealthResponse'
+  /v1/forecast:
+    post:
+      operationId: createForecast
+      summary: Forecast one or more retail demand series
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForecastRequest'
+      responses:
+        '200':
+          description: Forecasts generated using the currently promoted model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastResponse'
+        '422':
+          description: Invalid series or missing daily observations
+  /v1/forecast/{storeId}/{sku}:
+    get:
+      operationId: getStoreSkuForecast
+      summary: Forecast one seeded store and SKU
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sku
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: horizon
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 14
+      responses:
+        '200':
+          description: Forecast for the requested store and SKU
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastResponse'
+        '404':
+          description: Store or SKU series was not found
+        '422':
+          description: Invalid horizon
+  /v1/metrics:
+    get:
+      operationId: getMetrics
+      summary: Read time-based evaluation metrics
+      responses:
+        '200':
+          description: Held-out error metrics and promoted model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsResponse'
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          const: ok
+      required: [status]
+      additionalProperties: false
+    SeriesPoint:
+      type: object
+      properties:
+        unique_id:
+          type: string
+          minLength: 1
+        ds:
+          type: string
+          format: date
+        y:
+          type: number
+          minimum: 0
+        promo:
+          type: boolean
+          default: false
+      required: [unique_id, ds, y]
+      additionalProperties: false
+    PromoCovariate:
+      type: object
+      properties:
+        unique_id:
+          type: string
+          minLength: 1
+        ds:
+          type: string
+          format: date
+        promo:
+          type: boolean
+      required: [unique_id, ds, promo]
+      additionalProperties: false
+    ForecastCovariates:
+      type: object
+      properties:
+        promo:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromoCovariate'
+      additionalProperties: false
+    ForecastRequest:
+      type: object
+      properties:
+        series:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SeriesPoint'
+        horizon:
+          type: integer
+          minimum: 1
+          maximum: 90
+        covariates:
+          anyOf:
+            - $ref: '#/components/schemas/ForecastCovariates'
+            - type: 'null'
+        fill_gaps:
+          type: boolean
+          default: false
+      required: [series, horizon]
+      additionalProperties: false
+    ForecastPoint:
+      type: object
+      properties:
+        unique_id:
+          type: string
+        ds:
+          type: string
+          format: date
+        yhat:
+          type: number
+        yhat_lo:
+          type: number
+        yhat_hi:
+          type: number
+      required: [unique_id, ds, yhat, yhat_lo, yhat_hi]
+      additionalProperties: false
+    ForecastResponse:
+      type: object
+      properties:
+        model:
+          type: string
+        forecasts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForecastPoint'
+      required: [model, forecasts]
+      additionalProperties: false
+    ModelMetrics:
+      type: object
+      properties:
+        model:
+          type: string
+        mae:
+          type: number
+          minimum: 0
+        rmse:
+          type: number
+          minimum: 0
+        smape:
+          type: number
+          minimum: 0
+      required: [model, mae, rmse, smape]
+      additionalProperties: false
+    MetricsResponse:
+      type: object
+      properties:
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelMetrics'
+        promotedModel:
+          type: string
+      required: [models, promotedModel]
+      additionalProperties: false

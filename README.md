@@ -63,3 +63,25 @@ Inventory verification is `mvn -B verify` from `services/inventory`; it runs Fly
 - Spring validation checks API DTO input constraints.
 - Testcontainers JUnit and PostgreSQL start an isolated real database for migration, idempotency, TPOP, and concurrency tests.
 - SnakeYAML reads the OpenAPI contract in the drift test.
+
+## Forecasting service (Phase 5)
+
+The forecasting API reads its small deterministic, long-format sample from `infra/seed/forecasting_seed.csv`; it does not download external retail data. From `services/forecasting`, install with `python -m pip install -e '.[dev]'`, run with `uvicorn app.main:app --reload`, and verify with `pytest`, `pyright`, and `ruff check`.
+
+Endpoints:
+
+- `GET /health` reports service health.
+- `POST /v1/forecast` accepts `series` rows with `unique_id`, `ds`, `y`, and optional `promo`, plus `horizon`; it returns the promoted model and forecast intervals. Gapped daily series return 422 unless the caller explicitly sets `fill_gaps: true`, which linearly interpolates missing demand and marks missing promo flags false.
+- `GET /v1/forecast/{storeId}/{sku}?horizon=14` forecasts a seeded demo series.
+- `GET /v1/metrics` reports MAE, RMSE, and sMAPE for seasonal naive, AutoETS, and LightGBM on a chronological 14-day holdout, plus the promoted model.
+
+The pipeline checks seasonal naive first, then StatsForecast AutoETS and MLForecast LightGBM (lags 7/14/28, rolling mean 7, weekday, month, and promo). It promotes a model only when its holdout MAE beats seasonal naive; intervals use the promoted model's held-out absolute-error 90th percentile. Future promo values can be represented as promo covariates for clients that know them in advance.
+
+### Phase 5 forecasting dependencies
+
+- StatsForecast supplies AutoETS as a statistical accuracy floor ([Apache-2.0](https://github.com/Nixtla/statsforecast)).
+- MLForecast supplies lag/rolling/calendar feature generation ([Apache-2.0](https://github.com/Nixtla/mlforecast/blob/main/LICENSE)).
+- LightGBM supplies deterministic gradient-boosted regression ([MIT](https://github.com/lightgbm-org/LightGBM/blob/main/LICENSE)).
+- NumPy and pandas provide numeric metrics and long-format date/dataframe operations.
+- `pandas-stubs` adds typed pandas APIs so Pyright can check the adapter and forecasting pipeline under strict mode.
+- PyYAML is a development dependency used by the test that compares routes and Pydantic schemas to the OpenAPI source contract.

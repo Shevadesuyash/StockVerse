@@ -19,6 +19,7 @@ credentials*.json
 service-account*.json
 .npmrc
 __pycache__/
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
 .venv/

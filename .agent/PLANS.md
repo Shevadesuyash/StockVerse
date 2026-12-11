@@ -112,3 +112,25 @@ Implement the Spring Boot inventory API with contract-first DTOs, PostgreSQL mig
 - Reservation acquisition is one conditional SQL `UPDATE`; zero updated rows produce HTTP 409. Fifty parallel requests competing for one unit must yield exactly one 201 and forty-nine 409 responses.
 - TPOP uses scheduled receipts, lead time, forecast error safety stock, and a documented service-level `z` assumption.
 - No contract or service changes outside inventory and its required local seed/CI/docs configuration.
+
+## Phase 5 — Forecasting service
+
+### Objective
+
+Implement a contract-first retail demand forecasting API with strict long-format and gap validation, deterministic local seed data, time-based model evaluation, and an explicit promoted-model rule.
+
+### Implementation sequence
+
+1. Define health, batch forecast, store/SKU forecast, and metrics schemas in the OpenAPI 3.1 contract.
+2. Add a deterministic retail seed CSV and a long-format adapter that rejects missing daily timestamps unless `fill_gaps=true` is explicitly supplied.
+3. Implement seasonal-naive, StatsForecast AutoETS, and MLForecast LightGBM tiers with the requested lags, rolling mean, calendar/promo features, and forecast intervals.
+4. Evaluate models with chronological holdouts only; expose a non-naive model as promoted only when its held-out metrics beat seasonal naive.
+5. Add request/schema/gap/backtest/API/OpenAPI-conformance tests, README usage, and dependency/license rationale.
+6. Run pytest, Pyright, Ruff, and `git diff --check`, recording exact outputs and any local toolchain limits.
+
+### Constraints and acceptance
+
+- Preserve `packages/contracts` as the API source of truth and test route/DTO conformance automatically.
+- Keep seed data small, deterministic, and self-contained; tests must not download external datasets or pretrained weights.
+- Use only time-based splits and only promote a model that beats the naive seasonal baseline on held-out seed data.
+- Do not modify `apps/web-3d`, `services/inventory`, or `services/routing`.
