@@ -59,7 +59,7 @@ export default function App() {
       <Suspense fallback={<div className="canvas-loading">Plotting demo routes…</div>}>
         <NetworkMap />
       </Suspense>
-      <div className="interface-layer"><TopBar /></div>
+      <div className="interface-layer network-interface-layer"><TopBar /><TimeControls /></div>
     </main>;
   }
 

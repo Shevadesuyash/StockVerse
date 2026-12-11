@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
 import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } from 'maplibre-gl';
 import { DEMO_SEED } from '../../demo/seed';
 import { useStockVerseStore } from '../../state/store';
@@ -37,6 +36,13 @@ interface RouteFeatureCollection {
   }[];
 }
 
+interface StoreMarkerEntry {
+  marker: Marker;
+  button: HTMLButtonElement;
+  summary: HTMLElement;
+  inbound: HTMLElement;
+}
+
 const routeCoordinates = (hub: RouteCoordinate, store: RouteCoordinate): RouteCoordinate[] => [
   hub,
   [(hub[0] + store[0]) / 2 + 0.035, (hub[1] + store[1]) / 2],
@@ -48,6 +54,8 @@ export function NetworkMap() {
   const mapRef = useRef<MapLibreMap | null>(null);
   const maplibreRef = useRef<typeof import('maplibre-gl') | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const storeMarkers = useRef(new Map<string, StoreMarkerEntry>());
+  const hubMarker = useRef<Marker | null>(null);
   const truckMarkers = useRef(new Map<string, Marker>());
   const animationFrame = useRef<number | null>(null);
   const progress = useRef(new Map<string, number>());
@@ -63,6 +71,7 @@ export function NetworkMap() {
   useEffect(() => {
     if (!container.current) return undefined;
     const activeTruckMarkers = truckMarkers.current;
+    const activeStoreMarkers = storeMarkers.current;
     let disposed = false;
     let map: MapLibreMap | null = null;
     void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([maplibre]) => {
@@ -96,9 +105,29 @@ export function NetworkMap() {
         mapInstance.addSource('demo-routes', { type: 'geojson', data: routes });
         mapInstance.addLayer({ id: 'route-shadow', type: 'line', source: 'demo-routes', paint: { 'line-color': '#42594d', 'line-width': 7, 'line-opacity': 0.12 } });
         mapInstance.addLayer({ id: 'demo-routes-line', type: 'line', source: 'demo-routes', paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.82, 'line-dasharray': [1.4, 1.3] } });
-      });
+        const hubElement = document.createElement('div');
+        hubElement.className = 'network-hub-marker';
+        hubElement.innerHTML = '<span>✦</span><strong>WEST HUB</strong>';
+        hubMarker.current = new maplibre.Marker({ element: hubElement, anchor: 'bottom' }).setLngLat(DEMO_SEED.hub.position).addTo(mapInstance);
 
-    setMapReady(true);
+        for (const store of DEMO_SEED.stores) {
+          const element = document.createElement('div');
+          element.className = 'network-store-marker';
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'network-store-button';
+          button.setAttribute('aria-label', `Fly to ${store.name}`);
+          button.setAttribute('data-testid', 'network-store-marker');
+          button.innerHTML = `<span class="network-marker-pin"></span><span class="network-store-card"><strong>${store.name}</strong><small>${store.city}</small><span class="network-health-summary"></span><span class="network-inbound"></span></span>`;
+          const summary = button.querySelector<HTMLElement>('.network-health-summary')!;
+          const inbound = button.querySelector<HTMLElement>('.network-inbound')!;
+          button.addEventListener('click', () => selectStore(store.id));
+          element.append(button);
+          const marker = new maplibre.Marker({ element, anchor: 'bottom' }).setLngLat(store.position).addTo(mapInstance);
+          activeStoreMarkers.set(store.id, { marker, button, summary, inbound });
+        }
+        setMapReady(true);
+      });
     });
 
     return () => {
@@ -106,15 +135,30 @@ export function NetworkMap() {
       if (animationFrame.current !== null) cancelAnimationFrame(animationFrame.current);
       activeTruckMarkers.forEach((marker) => marker.remove());
       activeTruckMarkers.clear();
+      activeStoreMarkers.forEach(({ marker }) => marker.remove());
+      activeStoreMarkers.clear();
+      hubMarker.current?.remove();
+      hubMarker.current = null;
       map?.remove();
       mapRef.current = null;
       maplibreRef.current = null;
     };
+  // The load handler must be registered once; the store actions are stable Zustand functions.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setMode, setStore]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    for (const store of DEMO_SEED.stores) {
+      const entry = storeMarkers.current.get(store.id);
+      if (!entry) continue;
+      const summary = summaries[store.id];
+      entry.button.style.setProperty('--health-color', STOCK_COLORS[summary.status]);
+      entry.summary.textContent = `${summary.critical} critical · ${summary.low} low · ${summary.stockUnits} units`;
+      const inboundCount = simulation.orders.filter((order) => order.storeId === store.id && order.status === 'in_transit').length;
+      entry.inbound.textContent = inboundCount ? `${inboundCount} inbound order${inboundCount === 1 ? '' : 's'}` : 'No inbound orders';
+    }
     const source = map.getSource('demo-routes') as GeoJSONSource | undefined;
     if (source) {
       const routes: RouteFeatureCollection = {
@@ -204,21 +248,6 @@ export function NetworkMap() {
 
   return <section className="network-view" aria-label="Distribution network">
     <div ref={container} className="network-map" data-testid="network-map" />
-    <svg className="network-route-fallback" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M32 42 Q43 30 56 20" stroke={STOCK_COLORS[summaries['store-north'].status]} />
-      <path d="M32 42 Q42 39 52 44" stroke={STOCK_COLORS[summaries['store-central'].status]} />
-      <path d="M32 42 Q36 57 43 70" stroke={STOCK_COLORS[summaries['store-south'].status]} />
-    </svg>
-    <div className="network-hub-marker" style={{ left: '32%', top: '42%' }}><span>✦</span><strong>WEST HUB</strong></div>
-    {DEMO_SEED.stores.map((store, index) => {
-      const summary = summaries[store.id];
-      const inboundCount = simulation.orders.filter((order) => order.storeId === store.id && order.status === 'in_transit').length;
-      const positions = [{ left: '56%', top: '20%' }, { left: '52%', top: '44%' }, { left: '43%', top: '70%' }];
-      return <button key={store.id} type="button" className="network-store-button network-store-overlay" data-testid="network-store-marker" aria-label={`Fly to ${store.name}`} style={{ ...positions[index], '--health-color': STOCK_COLORS[summary.status] } as CSSProperties} onClick={() => selectStore(store.id)}>
-        <span className="network-marker-pin" />
-        <span className="network-store-card"><strong>{store.name}</strong><small>{store.city}</small><span className="network-health-summary">{summary.critical} critical · {summary.low} low · {summary.stockUnits} units</span><span className="network-inbound">{inboundCount ? `${inboundCount} inbound order${inboundCount === 1 ? '' : 's'}` : 'No inbound orders'}</span></span>
-      </button>;
-    })}
     <div className="network-heading glass-panel"><span className="eyebrow">DEMO LOGISTICS NETWORK</span><h1>One hub. <em>Three markets.</em></h1><p>Live stock health and schematic delivery routes across the West Coast.</p></div>
     <div className="network-map-legend glass-panel"><span><i style={{ backgroundColor: STOCK_COLORS.healthy }} />Healthy</span><span><i style={{ backgroundColor: STOCK_COLORS.low }} />Low</span><span><i style={{ backgroundColor: STOCK_COLORS.critical }} />Critical</span><span><i style={{ backgroundColor: STOCK_COLORS.overstock }} />Overstock</span></div>
     <footer className="network-attribution">© OpenStreetMap contributors <span>·</span> Demo routes are schematic</footer>

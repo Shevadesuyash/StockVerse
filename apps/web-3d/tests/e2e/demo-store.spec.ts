@@ -34,9 +34,20 @@ test('demo store renders a canvas and opens SKU details from a shelf', async ({ 
   await expect(page.getByTestId('network-map')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('network-store-marker')).toHaveCount(3, { timeout: 60_000 });
   await expect(page.getByText('© OpenStreetMap contributors')).toBeVisible();
-  await page.getByRole('button', { name: 'Fly to North Market' }).click();
+  await page.getByRole('button', { name: 'Play simulation' }).click();
+  await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Pause simulation' }).click();
+  await expect(page.getByTestId('network-store-marker')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Fly to North Market' }).dispatchEvent('click');
   await expect(page.getByRole('button', { name: 'Store', exact: true })).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
-  await expect(page.locator('[data-testid="store-scene"] canvas')).toBeVisible({ timeout: 60_000 });
+  const returnedCanvas = page.locator('[data-testid="store-scene"] canvas').first();
+  await expect(returnedCanvas).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => returnedCanvas.evaluate((element) => element.width > 0 && element.height > 0), { timeout: 60_000 }).toBe(true);
+  const returnedWebGl = await returnedCanvas.evaluate((element) => {
+    const canvasElement = element as HTMLCanvasElement;
+    return Boolean(canvasElement.getContext('webgl2') || canvasElement.getContext('webgl'));
+  });
+  expect(returnedWebGl).toBe(true);
   await expect(page.getByRole('combobox', { name: 'Store' })).toHaveValue('store-north');
 
   expect(externalRequests).toEqual([]);
