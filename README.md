@@ -1,5 +1,33 @@
 # StockVerse
 
+## Phase 8: release polish
+
+```mermaid
+flowchart LR
+  Browser[React + Vite demo / live UI] --> WebGL[Three.js + React Three Fiber store]
+  Browser --> Map[MapLibre network map]
+  Browser -->|same-origin /api routes| Gateway[Nginx API gateway]
+  Gateway --> Forecast[FastAPI forecasting]
+  Gateway --> Inventory[Spring inventory]
+  Gateway --> Routing[FastAPI + PyVRP routing]
+  Inventory --> Postgres[(PostgreSQL + Flyway)]
+  Routing -. optional MLD .-> OSRM[OSRM]
+```
+
+### Local demo and Docker
+
+The quickest run is `corepack pnpm install --frozen-lockfile` followed by `corepack pnpm --filter @stockverse/web-3d dev`. Demo mode defaults to `VITE_DEMO_MODE=true`, uses deterministic local data, and makes no backend or external map requests. On first visit, the dismissible guide introduces the Network and Store views. Use **Story tour** to fly across the entrance, aisles, and loading dock; sound effects are muted until explicitly enabled. The keyboard SKU selector provides a non-canvas route to shelf details. OSM attribution is displayed in the Network view.
+
+To run the complete local stack, copy `.env.example` to `.env` for optional port overrides and run `docker compose up --build --wait`. The file documents `VITE_DEMO_MODE` (static demo build), `VITE_BASE_PATH` (static path prefix), `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `OSRM_DATA_FILE`, `OSRM_PORT`, `ROUTING_PORT`, `ROUTING_OSRM_FALLBACK`, `ROUTING_OSRM_URL`, `WEB_PORT`, and `WEB_DEMO_MODE`. Defaults are for local development only; keep real credentials in the ignored `.env` or deployment secret settings.
+
+### Static demo deployment
+
+The Vite build defaults to the fully standalone demo and can be hosted as static files. Deploy from the repository root with the committed `vercel.json` or `netlify.toml`; both build `@stockverse/web-3d`, publish `apps/web-3d/dist`, and route SPA paths to `index.html`. GitHub Pages deployment is configured in `.github/workflows/deploy-demo.yml` and publishes the app under the repository path. Set `VITE_DEMO_MODE=true` in the hosting environment (already the build default). For a path-prefixed host, such as GitHub Pages, set `VITE_BASE_PATH=/StockVerse/` before building; the same setting can be used with any static host. The build runs a gzip budget check and fails at 400 KiB for initial JS (lazy 3D/map chunks are excluded).
+
+### 60-second walkthrough media
+
+Use the [walkthrough storyboard](docs/media/phase-8-walkthrough.svg) as the six-shot capture guide: 0–10s open the 3D store; 10–20s switch to Network and show OSM attribution; 20–30s fly into North Market; 30–40s choose a SKU and inspect its forecast; 40–50s create replenishment and watch the truck timeline; 50–60s start Story tour and finish at the dock. The storyboard is a capture plan rather than a recorded video.
+
 StockVerse is a 3D AI supply chain platform. The repository contains the Phase 0 service scaffold, the Phase 1–3 client-side demo, and the Phase 4 inventory API.
 
 ## Local development

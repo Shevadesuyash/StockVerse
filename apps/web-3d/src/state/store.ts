@@ -10,6 +10,8 @@ interface StockVerseState {
   atRiskOnly: boolean;
   heatmap: boolean;
   lowQuality: boolean;
+  soundEnabled: boolean;
+  cameraTourActive: boolean;
   selectedSku: string | null;
   hoveredSku: string | null;
   playing: boolean;
@@ -21,6 +23,9 @@ interface StockVerseState {
   setAtRiskOnly: (enabled: boolean) => void;
   setHeatmap: (enabled: boolean) => void;
   setLowQuality: (enabled: boolean) => void;
+  toggleSound: () => void;
+  startCameraTour: () => void;
+  stopCameraTour: () => void;
   selectSku: (sku: string | null) => void;
   hoverSku: (sku: string | null) => void;
   seek: (day: number) => void;
@@ -37,6 +42,8 @@ export const useStockVerseStore = create<StockVerseState>((set) => ({
   atRiskOnly: false,
   heatmap: false,
   lowQuality: false,
+  soundEnabled: false,
+  cameraTourActive: false,
   selectedSku: null,
   hoveredSku: null,
   playing: false,
@@ -48,6 +55,9 @@ export const useStockVerseStore = create<StockVerseState>((set) => ({
   setAtRiskOnly: (atRiskOnly) => set({ atRiskOnly }),
   setHeatmap: (heatmap) => set({ heatmap }),
   setLowQuality: (lowQuality) => set({ lowQuality }),
+  toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
+  startCameraTour: () => set({ cameraTourActive: true }),
+  stopCameraTour: () => set({ cameraTourActive: false }),
   selectSku: (selectedSku) => set({ selectedSku }),
   hoverSku: (hoveredSku) => set({ hoveredSku }),
   seek: (day) => set((state) => ({ simulation: replaySimulation(DEMO_SEED, day, state.simulation.manualOrders) })),

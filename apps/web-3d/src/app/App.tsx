@@ -12,6 +12,8 @@ import { SkuPanel } from '../ui/SkuPanel';
 import { ShelfTooltip } from '../ui/ShelfTooltip';
 import { TimeControls } from '../ui/TimeControls';
 import { TopBar } from '../ui/TopBar';
+import { OnboardingTour } from '../ui/OnboardingTour';
+import { LoadingScreen } from '../ui/LoadingScreen';
 import './app.css';
 
 const StoreCanvas = lazy(() => import('../modes/store/StoreCanvas').then((module) => ({ default: module.StoreCanvas })));
@@ -53,21 +55,11 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [playing, speed, tick]);
 
-  if (mode === 'network') {
-    return <main className="app-shell" data-demo-mode={import.meta.env.VITE_DEMO_MODE}>
-      <div className="scene-backdrop" />
-      <Suspense fallback={<div className="canvas-loading">Plotting demo routes…</div>}>
-        <NetworkMap />
-      </Suspense>
-      <div className="interface-layer network-interface-layer"><TopBar /><TimeControls /></div>
-    </main>;
-  }
-
   return (
     <main className="app-shell" data-demo-mode={import.meta.env.VITE_DEMO_MODE}>
       <div className="scene-backdrop" />
-      <Suspense fallback={<div className="canvas-loading">Setting the shelves…</div>}>
-        <div className="canvas-layer" data-testid="store-scene">
+      <Suspense fallback={<LoadingScreen message={mode === 'network' ? 'Preparing store scene…' : 'Setting the shelves…'} />}>
+        <div className={`canvas-layer ${mode === 'network' ? 'canvas-layer-hidden' : ''}`} data-testid="store-scene" aria-hidden={mode === 'network'}>
           <StoreCanvas
             seed={DEMO_SEED}
             store={store}
@@ -76,22 +68,27 @@ export default function App() {
             heatmap={heatmap}
             lowQuality={lowQuality}
             speed={speed}
+            paused={mode === 'network'}
             hoveredSku={hoveredSku}
             onHover={hoverSku}
             onSelect={selectSku}
           />
         </div>
       </Suspense>
-      <div className="interface-layer">
+      {mode === 'network' && <Suspense fallback={<LoadingScreen message="Plotting demo routes…" />}><NetworkMap /></Suspense>}
+      <div className={`interface-layer ${mode === 'network' ? 'network-interface-layer' : ''}`}>
         <TopBar />
-        <OverviewPanel />
-        <Legend />
-        <EventFeed />
-        <OrderTimeline />
-        <SkuPanel />
-        <ShelfTooltip />
         <TimeControls />
-        <div className="footer-note"><span>✦</span> CLIENT-SIDE RETAIL SIMULATION <i /> OSM ATTRIBUTION REQUIRED FOR MAP DATA</div>
+        {mode === 'network' ? <OnboardingTour /> : <>
+          <OnboardingTour />
+          <OverviewPanel />
+          <Legend />
+          <EventFeed />
+          <OrderTimeline />
+          <SkuPanel />
+          <ShelfTooltip />
+          <div className="footer-note"><span>✦</span> CLIENT-SIDE RETAIL SIMULATION <i /> OSM ATTRIBUTION REQUIRED FOR MAP DATA</div>
+        </>}
       </div>
     </main>
   );

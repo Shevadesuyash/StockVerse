@@ -186,3 +186,26 @@ Connect the existing demo-first web application to forecasting, inventory, and r
 - Do not alter API shapes to suit the UI; regenerate types from `packages/contracts/*.openapi.yaml` after a contract change.
 - Demo mode remains deterministic and fully standalone with zero backend requests.
 - Keep service credentials in untracked `.env`; only safe placeholders belong in `.env.example`.
+
+## Phase 8 — Polish and ship
+
+### Objective
+
+Prepare the Phase 0–7 application for a public demo with a clear first-run experience, keyboard and color-blind accessibility, verified performance budgets, and static demo deployment configurations.
+
+### Implementation sequence
+
+1. Add an app loading/transition screen, a dismissible keyboard-operable onboarding tour, a guided camera path through store aisles and the loading dock, and opt-in Web Audio cues with a mute toggle and off by default.
+2. Audit focus order, visible focus, accessible names/roles, dialog dismissal, reduced-motion behavior, and status labels/icons for the four stock colors. Keep `© OpenStreetMap contributors` visible in the Network view.
+3. Add an initial-JS gzip audit that follows entry HTML script references and excludes lazy `three`/scene chunks; run a browser scene measurement for draw calls against the <150 budget. Keep InstancedMesh geometry/material sharing and `frameloop="demand"` behavior intact.
+4. Build static demo mode with `VITE_DEMO_MODE=true`; configure Vercel, Netlify, and GitHub Pages SPA deployment with the correct base path. Keep runtime browser requests backend-free.
+5. Complete `.env.example`, scan tracked files for secrets and untracked-data leaks, and check TODO/FIXME/HACK markers for an associated issue note or remove them.
+6. Update README with architecture, local demo/live Compose commands, static deploy steps, and a 60-second walkthrough section with a recordable script and media placeholder.
+7. Run web lint/typecheck/unit/build/demo Playwright, all forecasting/routing checks, inventory Maven verification including Testcontainers where available, bundle and draw-call audits, and `git diff --check`; report exact outputs and toolchain limits.
+
+### Constraints and acceptance
+
+- Create this branch from `main`, then include the existing Phase 1–7 application as its prerequisite history; do not change `main`.
+- Keep `VITE_DEMO_MODE=true` static builds functional with zero backend requests.
+- Sound remains disabled until the user explicitly unmutes; respect reduced motion and never rely on color alone for stock status.
+- Do not commit credentials, local database files, OSM extracts, recordings, or generated test artifacts.

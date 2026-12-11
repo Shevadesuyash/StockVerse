@@ -1,0 +1,7 @@
+{
+  "buildCommand": "corepack pnpm --filter @stockverse/web-3d build",
+  "outputDirectory": "apps/web-3d/dist",
+  "installCommand": "corepack pnpm install --frozen-lockfile",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

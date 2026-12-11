@@ -1,4 +1,6 @@
 import { RETAIL_CATEGORIES } from '../demo/types';
+import { DEMO_SEED } from '../demo/seed';
+import { playUiTone } from '../lib/audio';
 import { useStockVerseStore } from '../state/store';
 
 export function TopBar() {
@@ -9,6 +11,13 @@ export function TopBar() {
   const atRiskOnly = useStockVerseStore((state) => state.atRiskOnly);
   const heatmap = useStockVerseStore((state) => state.heatmap);
   const lowQuality = useStockVerseStore((state) => state.lowQuality);
+  const selectedSku = useStockVerseStore((state) => state.selectedSku);
+  const soundEnabled = useStockVerseStore((state) => state.soundEnabled);
+  const cameraTourActive = useStockVerseStore((state) => state.cameraTourActive);
+  const toggleSound = useStockVerseStore((state) => state.toggleSound);
+  const startCameraTour = useStockVerseStore((state) => state.startCameraTour);
+  const stopCameraTour = useStockVerseStore((state) => state.stopCameraTour);
+  const selectSku = useStockVerseStore((state) => state.selectSku);
   const setStore = useStockVerseStore((state) => state.setStore);
   const setCategory = useStockVerseStore((state) => state.setCategory);
   const setAtRiskOnly = useStockVerseStore((state) => state.setAtRiskOnly);
@@ -37,6 +46,13 @@ export function TopBar() {
           <option value="store-south">South Market</option>
         </select>
       </label>
+      <label className="select-control sku-keyboard-control">
+        <span>SKU</span>
+        <select aria-label="Select SKU" value={selectedSku ?? ''} onChange={(event) => selectSku(event.target.value || null)}>
+          <option value="">Choose SKU…</option>
+          {DEMO_SEED.skus.map((item) => <option value={item.id} key={item.id}>{item.id} · {item.name}</option>)}
+        </select>
+      </label>
       <label className="select-control category-control">
         <span>CATEGORY</span>
         <select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value as typeof category)}>
@@ -50,6 +66,10 @@ export function TopBar() {
         <Toggle label="Low quality" active={lowQuality} onChange={setLowQuality} icon="◌" />
       </div>
       </>}
+      <div className="polish-controls">
+        {mode === 'store' && <button type="button" className="toggle-button" aria-label={cameraTourActive ? 'Stop story tour' : 'Start story tour'} aria-pressed={cameraTourActive} onClick={() => cameraTourActive ? stopCameraTour() : startCameraTour()}>{cameraTourActive ? 'Stop story' : 'Story tour'}</button>}
+        <button type="button" className="toggle-button" aria-label="Sound effects" aria-pressed={soundEnabled} onClick={() => { toggleSound(); playUiTone(!soundEnabled, 'toggle'); }}>{soundEnabled ? 'Sound on' : 'Sound off'}</button>
+      </div>
       <div className="mode-pill"><span className="live-dot" /> DEMO MODE</div>
     </header>
   );

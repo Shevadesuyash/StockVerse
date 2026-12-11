@@ -2,6 +2,31 @@ import { expect, test } from '@playwright/test';
 
 test('demo store renders a canvas and opens SKU details from a shelf', async ({ page }) => {
   test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const stats = { current: 0, maxPerFrame: 0 };
+    (window as Window & { __stockverseDrawStats?: typeof stats }).__stockverseDrawStats = stats;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => raf((time) => {
+      stats.maxPerFrame = Math.max(stats.maxPerFrame, stats.current);
+      stats.current = 0;
+      callback(time);
+    });
+    const patched = new Set<object>();
+    for (const name of ['WebGLRenderingContext', 'WebGL2RenderingContext'] as const) {
+      const ctor = window[name];
+      if (!ctor || patched.has(ctor.prototype)) continue;
+      patched.add(ctor.prototype);
+      for (const method of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+        if (!Object.prototype.hasOwnProperty.call(ctor.prototype, method)) continue;
+        const original = (ctor.prototype as unknown as Record<string, (...args: unknown[]) => unknown>)[method];
+        if (!original) continue;
+        (ctor.prototype as unknown as Record<string, (...args: unknown[]) => unknown>)[method] = function (...args: unknown[]) {
+          stats.current += 1;
+          return original.apply(this, args);
+        };
+      }
+    }
+  });
   const externalRequests: string[] = [];
   const browserErrors: string[] = [];
   const consoleErrors: string[] = [];
@@ -12,11 +37,21 @@ test('demo store renders a canvas and opens SKU details from a shelf', async ({ 
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
   await page.goto('/');
+  const skipGuide = page.getByRole('button', { name: 'Skip guide' });
+  if (await skipGuide.isVisible().catch(() => false)) await skipGuide.click();
   await expect(page.locator('[data-demo-mode="true"]')).toBeVisible();
   await expect(page.getByText('DEMO MODE')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sound effects' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Start story tour' })).toHaveAttribute('aria-pressed', 'false');
   const canvas = page.locator('[data-testid="store-scene"] canvas').first();
   await expect(canvas).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => canvas.evaluate((element) => element.width > 0 && element.height > 0), { timeout: 60_000 }).toBe(true);
+  await page.waitForTimeout(1200);
+  const drawStats = await page.evaluate(() => (window as Window & { __stockverseDrawStats?: { current: number; maxPerFrame: number } }).__stockverseDrawStats);
+  const maxDrawCalls = drawStats?.maxPerFrame ?? drawStats?.current ?? 0;
+  console.log(`Store WebGL peak draw calls: ${maxDrawCalls}`);
+  expect(maxDrawCalls).toBeGreaterThan(0);
+  expect(maxDrawCalls).toBeLessThan(150);
   const hasWebGl = await canvas.evaluate((element) => {
     const canvasElement = element as HTMLCanvasElement;
     return Boolean(canvasElement.getContext('webgl2') || canvasElement.getContext('webgl'));

@@ -1,0 +1,8 @@
+[build]
+  command = "corepack pnpm install --frozen-lockfile && corepack pnpm --filter @stockverse/web-3d build"
+  publish = "apps/web-3d/dist"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

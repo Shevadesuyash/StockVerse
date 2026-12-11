@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">StockVerse 60-second walkthrough storyboard</title>
+  <desc id="desc">Six capture beats introduce the 3D store, network map, store fly-in, SKU forecast, replenishment truck, and story tour.</desc>
+  <rect width="1200" height="360" rx="28" fill="#09140f"/>
+  <text x="44" y="54" fill="#d9f6e8" font-family="Arial,sans-serif" font-size="28" font-weight="700">StockVerse · 60-second walkthrough</text>
+  <g font-family="Arial,sans-serif">
+    <g transform="translate(44 92)"><rect width="172" height="218" rx="18" fill="#18372a"/><text x="18" y="38" fill="#3ddc97" font-size="16">00–10s</text><text x="18" y="83" fill="#fff" font-size="19" font-weight="700">3D store</text><text x="18" y="119" fill="#c1d5c9" font-size="14">Show aisles</text><text x="18" y="143" fill="#c1d5c9" font-size="14">and HUD</text></g>
+    <g transform="translate(232 92)"><rect width="172" height="218" rx="18" fill="#18372a"/><text x="18" y="38" fill="#3ddc97" font-size="16">10–20s</text><text x="18" y="83" fill="#fff" font-size="19" font-weight="700">Network</text><text x="18" y="119" fill="#c1d5c9" font-size="14">Hub, stores,</text><text x="18" y="143" fill="#c1d5c9" font-size="14">OSM credit</text></g>
+    <g transform="translate(420 92)"><rect width="172" height="218" rx="18" fill="#18372a"/><text x="18" y="38" fill="#3ddc97" font-size="16">20–30s</text><text x="18" y="83" fill="#fff" font-size="19" font-weight="700">Fly in</text><text x="18" y="119" fill="#c1d5c9" font-size="14">Select North</text><text x="18" y="143" fill="#c1d5c9" font-size="14">Market</text></g>
+    <g transform="translate(608 92)"><rect width="172" height="218" rx="18" fill="#18372a"/><text x="18" y="38" fill="#3ddc97" font-size="16">30–40s</text><text x="18" y="83" fill="#fff" font-size="19" font-weight="700">SKU detail</text><text x="18" y="119" fill="#c1d5c9" font-size="14">Forecast and</text><text x="18" y="143" fill="#c1d5c9" font-size="14">stock history</text></g>
+    <g transform="translate(796 92)"><rect width="172" height="218" rx="18" fill="#18372a"/><text x="18" y="38" fill="#3ddc97" font-size="16">40–50s</text><text x="18" y="83" fill="#fff" font-size="19" font-weight="700">Replenish</text><text x="18" y="119" fill="#c1d5c9" font-size="14">Order timeline</text><text x="18" y="143" fill="#c1d5c9" font-size="14">and delivery</text></g>
+    <g transform="translate(984 92)"><rect width="172" height="218" rx="18" fill="#18372a"/><text x="18" y="38" fill="#3ddc97" font-size="16">50–60s</text><text x="18" y="83" fill="#fff" font-size="19" font-weight="700">Story tour</text><text x="18" y="119" fill="#c1d5c9" font-size="14">Finish at</text><text x="18" y="143" fill="#c1d5c9" font-size="14">loading dock</text></g>
+  </g>
+</svg>

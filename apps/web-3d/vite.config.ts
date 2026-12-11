@@ -5,7 +5,9 @@ import { loadEnv } from 'vite';
 export default defineConfig(({ mode }) => {
   const viteEnv = loadEnv(mode, process.cwd(), 'VITE_');
   const env = process.env.VITE_DEMO_MODE ?? viteEnv.VITE_DEMO_MODE ?? 'true';
+  const base = process.env.VITE_BASE_PATH ?? viteEnv.VITE_BASE_PATH ?? '/';
   return {
+    base,
     plugins: [react()],
     define: { 'import.meta.env.VITE_DEMO_MODE': JSON.stringify(env) },
     optimizeDeps: {

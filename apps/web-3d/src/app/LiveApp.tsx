@@ -8,6 +8,8 @@ import type { RouteCoordinate } from '../lib/network';
 import { StoreCanvas } from '../modes/store/StoreCanvas';
 import { loadStock, stockKey, useCreateOrder, useCreateReservation, usePlanDelivery, useReceiveOrder, useSkuForecast, useStock, useSuggestions } from '../api/hooks';
 import { useStockVerseStore } from '../state/store';
+import { OnboardingTour } from '../ui/OnboardingTour';
+import { playUiTone } from '../lib/audio';
 import { describeApiError } from '../api/client';
 import './live.css';
 
@@ -16,6 +18,11 @@ export function LiveApp() {
   const setStore = useStockVerseStore((state) => state.setStore);
   const mode = useStockVerseStore((state) => state.mode);
   const setMode = useStockVerseStore((state) => state.setMode);
+  const soundEnabled = useStockVerseStore((state) => state.soundEnabled);
+  const toggleSound = useStockVerseStore((state) => state.toggleSound);
+  const cameraTourActive = useStockVerseStore((state) => state.cameraTourActive);
+  const startCameraTour = useStockVerseStore((state) => state.startCameraTour);
+  const stopCameraTour = useStockVerseStore((state) => state.stopCameraTour);
   const simulation = useStockVerseStore((state) => state.simulation);
   const hoverSku = useStockVerseStore((state) => state.hoverSku);
   const selectedSku = useStockVerseStore((state) => state.selectedSku);
@@ -138,6 +145,7 @@ export function LiveApp() {
             heatmap={false}
             lowQuality={false}
             speed={1}
+            paused={false}
             hoveredSku={selectedSku}
             onHover={hoverSku}
             onSelect={(nextSku) => { setSkuId(nextSku); selectSku(nextSku); }}
@@ -147,8 +155,11 @@ export function LiveApp() {
       <div className="live-brand"><span>SV</span><div><strong>StockVerse</strong><small>LIVE OPERATIONS</small></div></div>
       <nav aria-label="Modes"><button type="button" className={mode === 'network' ? 'active' : ''} onClick={() => setMode('network')}>Network</button><button type="button" className={mode === 'store' ? 'active' : ''} onClick={() => setMode('store')}>Store</button></nav>
       <label>Store<select aria-label="Store selector" value={store.id} onChange={(event) => setStore(event.target.value)}>{stores.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+      {mode === 'store' && <button type="button" aria-label={cameraTourActive ? 'Stop story tour' : 'Start story tour'} aria-pressed={cameraTourActive} onClick={() => cameraTourActive ? stopCameraTour() : startCameraTour()}>{cameraTourActive ? 'Stop story' : 'Story tour'}</button>}
+      <button type="button" aria-label="Sound effects" aria-pressed={soundEnabled} onClick={() => { toggleSound(); playUiTone(!soundEnabled, 'toggle'); }}>{soundEnabled ? 'Sound on' : 'Sound off'}</button>
       <span className="live-connection"><i />LIVE SERVICES</span>
     </header>
+    <OnboardingTour />
     {mode === 'store' && <aside className="live-sku-panel glass-panel" aria-label="Live SKU details" data-testid="live-sku-detail-panel">
       <div className="live-panel-head"><div><span className="eyebrow">LIVE SKU · {sku.id}</span><h2>{sku.name}</h2><small>{store.name} · {sku.category}</small></div><select aria-label="SKU selector" value={sku.id} onChange={(event) => setSkuId(event.target.value)}>{DEMO_SEED.skus.map((item) => <option key={item.id} value={item.id}>{item.id} · {item.name}</option>)}</select></div>
       {stockQuery.isLoading ? <p>Loading inventory…</p> : stockQuery.isError ? <p className="live-error">Inventory service unavailable</p> : <div className="live-stock-stats"><span><small>ON HAND</small><strong data-testid="live-on-hand">{selectedStock?.onHand ?? '—'}</strong></span><span><small>AVAILABLE</small><strong>{selectedStock?.available ?? '—'}</strong></span><span><small>DAYS COVER</small><strong>{selectedStock?.daysOfCover.toFixed(1) ?? '—'}</strong></span></div>}

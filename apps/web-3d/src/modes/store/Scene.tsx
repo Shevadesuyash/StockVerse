@@ -1,4 +1,4 @@
-import { ContactShadows, Environment, Html, Lightformer } from '@react-three/drei';
+import { Environment, Html, Lightformer } from '@react-three/drei';
 import { Select, Selection } from '@react-three/postprocessing';
 import { useMemo } from 'react';
 import { getStockStatus } from '../../lib/colors';
@@ -23,12 +23,13 @@ interface SceneProps {
   heatmap: boolean;
   lowQuality: boolean;
   speed: number;
+  paused: boolean;
   hoveredSku: string | null;
   onHover: (sku: string | null) => void;
   onSelect: (sku: string) => void;
 }
 
-export function Scene({ seed, store, simulation, visibleSkuIds, heatmap, lowQuality, hoveredSku, speed, onHover, onSelect }: SceneProps) {
+export function Scene({ seed, store, simulation, visibleSkuIds, heatmap, lowQuality, hoveredSku, speed, paused, onHover, onSelect }: SceneProps) {
   const shelves = useMemo<ShelfDatum[]>(() => seed.skus.flatMap((sku, skuIndex) => {
     if (!visibleSkuIds.has(sku.id)) return [];
     const stock = getStock(seed, simulation, store.id, sku.id);
@@ -59,22 +60,21 @@ export function Scene({ seed, store, simulation, visibleSkuIds, heatmap, lowQual
         <Lightformer intensity={2} color="#fff1d6" position={[-5, 8, 6]} scale={[12, 8, 1]} />
         <Lightformer intensity={1.2} color="#d8e9ff" position={[7, 5, -5]} scale={[10, 6, 1]} />
       </Environment>
-      <directionalLight position={[-5, 12, 8]} intensity={2.4} color="#ffe0ad" castShadow={!lowQuality} shadow-mapSize={[1024, 1024]} />
+      <directionalLight position={[-5, 12, 8]} intensity={2.4} color="#ffe0ad" castShadow={!lowQuality && !paused} shadow-mapSize={[1024, 1024]} />
       <directionalLight position={[8, 8, -7]} intensity={0.9} color="#d6e7ff" />
       <Floor heatmap={heatmap} aisleIntensity={aisleIntensity} />
-      {!lowQuality && <ContactShadows position={[0, -0.09, 0]} opacity={0.34} scale={19} blur={2.4} far={6} resolution={512} />}
       <Diorama />
       <Dock />
       <ShelfUnit shelves={shelves} heatmap={heatmap} hoveredSku={hoveredSku} onHover={onHover} onSelect={onSelect} />
       <ProductInstances shelves={shelves} />
-      <TruckFleet seed={seed} simulation={simulation} storeId={store.id} speed={speed} lowQuality={lowQuality} />
+      <TruckFleet seed={seed} simulation={simulation} storeId={store.id} speed={speed} lowQuality={lowQuality || paused} />
       <Selection>
-        {!lowQuality && <Select enabled={shelves.some((shelf) => shelf.status === 'critical')}>
-          <CriticalGlows shelves={shelves.filter((shelf) => shelf.status === 'critical')} lowQuality={lowQuality} />
+        {!lowQuality && !paused && <Select enabled={shelves.some((shelf) => shelf.status === 'critical')}>
+          <CriticalGlows shelves={shelves.filter((shelf) => shelf.status === 'critical')} lowQuality={lowQuality || paused} />
         </Select>}
-        <Effects lowQuality={lowQuality} />
+        <Effects lowQuality={lowQuality || paused} />
       </Selection>
-      <Customers disabled={lowQuality} />
+      <Customers disabled={lowQuality || paused} />
       <Html position={[-7.45, 0.25, -8.3]} distanceFactor={12}>
         <div className="store-sign"><span>STOCKVERSE</span><small>{store.name.toUpperCase()} · {store.city.toUpperCase()}</small></div>
       </Html>

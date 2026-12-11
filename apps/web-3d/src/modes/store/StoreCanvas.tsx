@@ -1,6 +1,7 @@
 import { Canvas } from '@react-three/fiber';
 import { Perf } from 'r3f-perf';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
+import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { DemoSeed, DemoStore, SimulationState } from '../../demo/types';
 import { Scene } from './Scene';
@@ -16,6 +17,7 @@ interface StoreCanvasProps {
   hoveredSku: string | null;
   onHover: (sku: string | null) => void;
   onSelect: (sku: string) => void;
+  paused: boolean;
 }
 
 export function StoreCanvas(props: StoreCanvasProps) {
@@ -23,7 +25,7 @@ export function StoreCanvas(props: StoreCanvasProps) {
     <Canvas
       shadows={!props.lowQuality}
       dpr={props.lowQuality ? [1, 1.25] : [1, 2]}
-      frameloop="demand"
+      frameloop={props.paused ? 'never' : 'demand'}
       camera={{ position: [16, 15, 21], fov: 37, near: 0.1, far: 100 }}
       gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
@@ -34,7 +36,14 @@ export function StoreCanvas(props: StoreCanvasProps) {
       <Suspense fallback={null}>
         <Scene {...props} />
       </Suspense>
-      {import.meta.env.DEV && <Perf position="top-left" />}
+      <ResumeFrame paused={props.paused} />
+      {import.meta.env.DEV && !props.paused && <Perf position="top-left" />}
     </Canvas>
   );
+}
+
+function ResumeFrame({ paused }: { paused: boolean }) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => { if (!paused) invalidate(); }, [invalidate, paused]);
+  return null;
 }
