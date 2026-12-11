@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/stockverse}
+    username: ${SPRING_DATASOURCE_USERNAME:stockverse}
+    password: ${SPRING_DATASOURCE_PASSWORD:stockverse_local}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+server:
+  port: ${PORT:8080}

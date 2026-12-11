@@ -1,0 +1,7 @@
+store_id,store_name,sku,on_hand,daily_demand,forecast_error_std,lead_time_days
+store-north,North Market,SKU-001,42,6.0,1.2,3
+store-north,North Market,SKU-002,18,4.0,0.8,2
+store-central,Central Market,SKU-001,35,5.0,1.0,3
+store-central,Central Market,SKU-002,22,3.5,0.7,2
+store-south,South Market,SKU-001,27,4.5,0.9,4
+store-south,South Market,SKU-002,16,3.0,0.6,2

@@ -91,3 +91,24 @@ Add a lazy-loaded MapLibre network view in demo mode, showing the hub, store sto
 - Lazy-load the network map independently and keep initial gzipped JS below 400 KB excluding Three; do not increase the StoreCanvas chunk.
 - Show `© OpenStreetMap contributors`, use the fixed stock palette, and animate only active demo orders.
 - Keep the map stable with offline/sandboxed browsers and verify both Network → Store and existing Store interactions.
+
+## Phase 4 — Inventory service
+
+### Objective
+
+Implement the Spring Boot inventory API with contract-first DTOs, PostgreSQL migrations, atomic stock reservations, idempotency, and deterministic TPOP replenishment suggestions.
+
+### Implementation sequence
+
+1. Define all inventory endpoints, request/response DTOs, errors, and schemas in the OpenAPI 3.1 contract.
+2. Configure Spring Boot 3 / Java 21, Spring Data JPA, Flyway, PostgreSQL, Testcontainers, and CI; keep local seed data tiny and deterministic.
+3. Implement stock reads, atomic conditional reservation updates, idempotent replay, reservation commit/release, TPOP suggestions, and replenishment order creation through explicit DTOs.
+4. Add migration, API, idempotency, concurrency, TPOP, and contract drift tests.
+5. Document endpoint usage and direct dependency reasons in README, then run inventory verification and repository diff checks.
+
+### Constraints and acceptance
+
+- Never return JPA entities from controllers; keep the OpenAPI contract as the source of truth and fail tests on drift.
+- Reservation acquisition is one conditional SQL `UPDATE`; zero updated rows produce HTTP 409. Fifty parallel requests competing for one unit must yield exactly one 201 and forty-nine 409 responses.
+- TPOP uses scheduled receipts, lead time, forecast error safety stock, and a documented service-level `z` assumption.
+- No contract or service changes outside inventory and its required local seed/CI/docs configuration.

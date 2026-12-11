@@ -1,20 +1,256 @@
 openapi: 3.1.0
 info:
-  title: StockVerse Inventory API (placeholder)
-  version: 0.1.0
+  title: StockVerse Inventory API
+  version: 0.4.0
+  description: Stock, atomic reservations, and TPOP replenishment operations.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Health
+  - name: Stock
+  - name: Reservations
+  - name: Replenishment
 paths:
   /health:
     get:
-      summary: Service health
+      tags: [Health]
+      operationId: getHealth
+      summary: Check inventory service health
       responses:
         '200':
           description: Service is healthy
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    const: ok
-                required: [status]
+                $ref: '#/components/schemas/HealthResponse'
+  /v1/stores/{id}/stock:
+    get:
+      tags: [Stock]
+      operationId: getStoreStock
+      summary: List stock for a store
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Stock rows for the requested store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockListResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/reservations:
+    post:
+      tags: [Reservations]
+      operationId: createReservation
+      summary: Atomically reserve available stock
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReservationRequest' }
+      responses:
+        '201':
+          description: Reservation created or the original idempotent response replayed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /v1/reservations/{id}/commit:
+    post:
+      tags: [Reservations]
+      operationId: commitReservation
+      summary: Commit a reservation and deduct on-hand stock
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '200':
+          description: Reservation committed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/reservations/{id}/release:
+    post:
+      tags: [Reservations]
+      operationId: releaseReservation
+      summary: Release a reservation back to available stock
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '200':
+          description: Reservation released
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/replenishment/suggestions:
+    get:
+      tags: [Replenishment]
+      operationId: getReplenishmentSuggestions
+      summary: Calculate TPOP replenishment suggestions for a store
+      parameters:
+        - name: storeId
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Replenishment suggestions using forecast, receipts, lead time, and safety stock
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuggestionListResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/replenishment/orders:
+    post:
+      tags: [Replenishment]
+      operationId: createReplenishmentOrder
+      summary: Create a replenishment order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReplenishmentOrderRequest' }
+      responses:
+        '201':
+          description: Replenishment order created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReplenishmentOrder' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: When omitted, the body idempotencyKey is used.
+      schema: { type: string, minLength: 1, maxLength: 128 }
+    ReservationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Request fields are invalid
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Conflict:
+      description: Insufficient stock or reservation state conflict
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Store, SKU, or reservation was not found
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
+    StockStatus:
+      type: string
+      enum: [healthy, low, critical, overstock]
+    StockItem:
+      type: object
+      additionalProperties: false
+      required: [storeId, sku, onHand, reserved, available, daysOfCover, status]
+      properties:
+        storeId: { type: string }
+        sku: { type: string }
+        onHand: { type: integer, minimum: 0 }
+        reserved: { type: integer, minimum: 0 }
+        available: { type: integer, minimum: 0 }
+        daysOfCover: { type: number, minimum: 0 }
+        status: { $ref: '#/components/schemas/StockStatus' }
+    StockListResponse:
+      type: object
+      additionalProperties: false
+      required: [storeId, items]
+      properties:
+        storeId: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StockItem' }
+    CreateReservationRequest:
+      type: object
+      additionalProperties: false
+      required: [storeId, sku, qty, idempotencyKey]
+      properties:
+        storeId: { type: string, minLength: 1 }
+        sku: { type: string, minLength: 1 }
+        qty: { type: integer, minimum: 1 }
+        idempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+    Reservation:
+      type: object
+      additionalProperties: false
+      required: [id, storeId, sku, qty, status, idempotencyKey, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        storeId: { type: string }
+        sku: { type: string }
+        qty: { type: integer, minimum: 1 }
+        status: { type: string, enum: [reserved, committed, released] }
+        idempotencyKey: { type: string }
+        createdAt: { type: string, format: date-time }
+    SuggestionListResponse:
+      type: object
+      additionalProperties: false
+      required: [storeId, items]
+      properties:
+        storeId: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReplenishmentSuggestion' }
+    ReplenishmentSuggestion:
+      type: object
+      additionalProperties: false
+      required: [storeId, sku, onHand, projectedAvailable, safetyStock, leadTimeDays, suggestedQty]
+      properties:
+        storeId: { type: string }
+        sku: { type: string }
+        onHand: { type: integer, minimum: 0 }
+        projectedAvailable: { type: number }
+        safetyStock: { type: number, minimum: 0 }
+        leadTimeDays: { type: integer, minimum: 1 }
+        suggestedQty: { type: integer, minimum: 0 }
+    CreateReplenishmentOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [storeId, sku, qty]
+      properties:
+        storeId: { type: string, minLength: 1 }
+        sku: { type: string, minLength: 1 }
+        qty: { type: integer, minimum: 1 }
+    ReplenishmentOrder:
+      type: object
+      additionalProperties: false
+      required: [id, storeId, sku, qty, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        storeId: { type: string }
+        sku: { type: string }
+        qty: { type: integer, minimum: 1 }
+        status: { type: string, enum: [created] }
+        createdAt: { type: string, format: date-time }
+    ApiError:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
