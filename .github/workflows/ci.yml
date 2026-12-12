@@ -101,7 +101,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @stockverse/web-3d exec playwright install --with-deps chromium
-      - run: docker compose up --build -d --wait --wait-timeout 600
+      - run: docker compose -f infra/docker-compose.yml up --build -d --wait --wait-timeout 600
       - run: pnpm --filter @stockverse/web-3d test:e2e:live
       - if: always()
-        run: docker compose down
+        run: docker compose -f infra/docker-compose.yml down

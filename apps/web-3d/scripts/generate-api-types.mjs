@@ -20,7 +20,8 @@ for (const service of services) {
     } catch {
       throw new Error(`Missing generated ${service} client types; run pnpm api:generate`);
     }
-    if (current !== generated) {
+    const normalizeLineEndings = (value) => value.replace(/\r\n/g, '\n');
+    if (normalizeLineEndings(current) !== normalizeLineEndings(generated)) {
       throw new Error(`Generated ${service} types are out of date; run pnpm api:generate`);
     }
   } else {
