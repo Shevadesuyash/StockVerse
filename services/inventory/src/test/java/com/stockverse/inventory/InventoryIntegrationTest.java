@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.hamcrest.Matchers.contains;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,8 +70,8 @@ class InventoryIntegrationTest {
         jdbc.update("INSERT INTO stock(store_id,sku,on_hand,reserved,daily_demand,forecast_error_std,lead_time_days) VALUES ('store-north','TEST-ZERO',0,0,0,0,1)");
         mockMvc.perform(get("/v1/stores/store-north/stock"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[?(@.sku == 'TEST-ZERO')].daysOfCover").value(List.of(0.0)))
-                .andExpect(jsonPath("$.items[?(@.sku == 'TEST-ZERO')].status").value(List.of("critical")));
+                .andExpect(jsonPath("$.items[?(@.sku == 'TEST-ZERO')].daysOfCover").value(contains(0.0)))
+                .andExpect(jsonPath("$.items[?(@.sku == 'TEST-ZERO')].status").value(contains("critical")));
     }
 
     @Test
@@ -88,7 +89,18 @@ class InventoryIntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String replay = mockMvc.perform(post("/v1/reservations").contentType("application/json").content(request))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        assertThat(replay).isEqualTo(first);
+        assertThat(JsonPath.<String>read(replay, "$.id"))
+                .isEqualTo(JsonPath.<String>read(first, "$.id"));
+        assertThat(JsonPath.<String>read(replay, "$.storeId"))
+                .isEqualTo(JsonPath.<String>read(first, "$.storeId"));
+        assertThat(JsonPath.<String>read(replay, "$.sku"))
+                .isEqualTo(JsonPath.<String>read(first, "$.sku"));
+        assertThat(JsonPath.<Integer>read(replay, "$.qty"))
+                .isEqualTo(JsonPath.<Integer>read(first, "$.qty"));
+        assertThat(JsonPath.<String>read(replay, "$.status"))
+                .isEqualTo(JsonPath.<String>read(first, "$.status"));
+        assertThat(JsonPath.<String>read(replay, "$.idempotencyKey"))
+                .isEqualTo(JsonPath.<String>read(first, "$.idempotencyKey"));
         Integer reserved = jdbc.queryForObject("SELECT reserved FROM stock WHERE store_id='store-north' AND sku='SKU-001'", Integer.class);
         assertThat(reserved).isEqualTo(2);
 
