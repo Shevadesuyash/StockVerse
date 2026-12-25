@@ -39,6 +39,15 @@ def test_store_sku_forecast_endpoint() -> None:
     assert len(response.json()["forecasts"]) == 14
 
 
+def test_inventory_sku_alias_forecast_endpoint() -> None:
+    for store in ("store-north", "store-central"):
+        response = client.get(f"/v1/forecast/{store}/SKU-001")
+        assert response.status_code == 200, response.text
+        canonical = client.get(f"/v1/forecast/{store}/sku-rice")
+        assert response.json() == canonical.json()
+        assert len(response.json()["forecasts"]) == 14
+
+
 def test_batch_forecast_requires_explicit_gap_filling() -> None:
     seed = pd.read_csv(ROOT / "infra/seed/forecasting_seed.csv", parse_dates=["ds"])
     series = seed[seed["unique_id"] == "store-north::sku-rice"].iloc[0:60].drop(index=10)
