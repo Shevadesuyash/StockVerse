@@ -15,9 +15,9 @@ export default defineConfig({
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] },
   },
   webServer: liveE2E ? undefined : {
-    command: 'npx vite --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env.CI,
+    command: 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
+    url: process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4173',
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

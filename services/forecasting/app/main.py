@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -15,7 +16,7 @@ from app.schemas import (
 )
 
 app = FastAPI(title="StockVerse Forecasting", version="0.2.0")
-SEED_PATH = Path(__file__).resolve().parents[3] / "infra" / "seed" / "forecasting_seed.csv"
+SEED_PATH = Path(os.getenv("FORECASTING_SEED_PATH") or Path(__file__).resolve().parents[3] / "infra" / "seed" / "forecasting_seed.csv")
 
 
 @app.get("/health", response_model=HealthResponse)

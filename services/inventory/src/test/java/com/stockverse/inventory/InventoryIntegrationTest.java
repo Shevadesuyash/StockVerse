@@ -45,6 +45,7 @@ class InventoryIntegrationTest {
 
     @BeforeEach
     void cleanTestRows() {
+        jdbc.update("DELETE FROM stock_adjustments");
         jdbc.update("DELETE FROM reservations WHERE idempotency_key LIKE 'test-%'");
         jdbc.update("DELETE FROM scheduled_receipts WHERE sku LIKE 'TEST-%'");
         jdbc.update("DELETE FROM replenishment_orders WHERE sku LIKE 'TEST-%'");
@@ -63,6 +64,46 @@ class InventoryIntegrationTest {
                 .andExpect(jsonPath("$.items[0].available").isNumber())
                 .andExpect(jsonPath("$.items[0].daysOfCover").isNumber())
                 .andExpect(jsonPath("$.items[0].status").isString());
+    }
+
+    @Test
+    void stockAdjustmentsReplayOriginalResponseAndEnforceBounds() throws Exception {
+        jdbc.update("INSERT INTO stock(store_id,sku,on_hand,reserved,daily_demand,forecast_error_std,lead_time_days) VALUES ('store-north','TEST-ADJUST',10,2,1,0,1)");
+        String request = "{\"storeId\":\"store-north\",\"sku\":\"TEST-ADJUST\",\"delta\":-5,\"reason\":\"Direct Sale\",\"idempotencyKey\":\"test-adjust\"}";
+        String original = mockMvc.perform(post("/v1/stock/adjust").contentType("application/json").content(request))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.onHand").value(5)).andExpect(jsonPath("$.available").value(3))
+                .andReturn().getResponse().getContentAsString();
+        jdbc.update("UPDATE stock SET on_hand=6 WHERE sku='TEST-ADJUST'");
+        String replay = mockMvc.perform(post("/v1/stock/adjust").contentType("application/json").content(request))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(replay).isEqualTo(original);
+        assertThat(jdbc.queryForObject("SELECT on_hand FROM stock WHERE sku='TEST-ADJUST'", Integer.class)).isEqualTo(6);
+        mockMvc.perform(post("/v1/stock/adjust").contentType("application/json").content(request.replace("-5", "1"))).andExpect(status().isConflict());
+        for (int target : new int[] {-1, 1}) {
+            mockMvc.perform(post("/v1/stock/adjust").contentType("application/json")
+                    .content(request.replace("\"delta\":-5", "\"targetOnHand\":" + target).replace("test-adjust", "test-bound" + target)))
+                    .andExpect(status().isConflict());
+        }
+        mockMvc.perform(post("/v1/stock/adjust").contentType("application/json")
+                .content(request.replace("\"delta\":-5", "\"targetOnHand\":2").replace("test-adjust", "test-target")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.onHand").value(2)).andExpect(jsonPath("$.status").value("critical"));
+        mockMvc.perform(post("/v1/stock/adjust").contentType("application/json")
+                .content(request.replace("\"delta\":-5", "\"delta\":1,\"targetOnHand\":10")))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM stock_adjustments", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void concurrentAdjustmentReplaysApplyDeltaExactlyOnce() throws Exception {
+        jdbc.update("INSERT INTO stock(store_id,sku,on_hand,reserved,daily_demand,forecast_error_std,lead_time_days) VALUES ('store-north','TEST-ADJUST',10,0,1,0,1)");
+        String request = "{\"storeId\":\"store-north\",\"sku\":\"TEST-ADJUST\",\"delta\":5,\"reason\":\"Admin Restock\",\"idempotencyKey\":\"test-parallel-adjust\"}";
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            var tasks = new ArrayList<java.util.concurrent.Callable<Integer>>();
+            for (int i = 0; i < 16; i++) tasks.add(() -> mockMvc.perform(post("/v1/stock/adjust").contentType("application/json").content(request)).andReturn().getResponse().getStatus());
+            for (var result : pool.invokeAll(tasks)) assertThat(result.get()).isEqualTo(200);
+        }
+        assertThat(jdbc.queryForObject("SELECT on_hand FROM stock WHERE sku='TEST-ADJUST'", Integer.class)).isEqualTo(15);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM stock_adjustments", Integer.class)).isEqualTo(1);
     }
 
     @Test

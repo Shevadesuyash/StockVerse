@@ -13,6 +13,14 @@ public final class InventoryDtos {
 
     public record HealthResponse(String status) {}
 
+    public record AdjustStockRequest(
+            @NotBlank @Size(max = 80) String storeId,
+            @NotBlank @Size(max = 80) String sku,
+            Integer delta,
+            Integer targetOnHand,
+            @NotBlank String reason,
+            @NotBlank @Size(max = 128) String idempotencyKey) {}
+
     public record StockListResponse(String storeId, List<StockItem> items) {}
 
     public record StockItem(

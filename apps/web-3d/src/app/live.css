@@ -78,3 +78,7 @@
   .live-topbar nav button { padding: 8px; font-size: 11px; }
   .live-sku-panel { top: 90px; right: 10px; max-height: calc(100vh - 100px); }
 }
+.live-topbar { flex-wrap: wrap; }
+.live-sku-panel { top: 158px; max-height: calc(100vh - 220px); overflow-y: auto; }
+.live-overview { position: absolute; top: 158px; left: 24px; width: 240px; padding: 18px; border-radius: 14px; font-size: 12px; }
+@media (max-width: 740px) { .live-overview { display: none; } }

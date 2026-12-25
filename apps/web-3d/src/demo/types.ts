@@ -68,6 +68,7 @@ export interface DemoSeed {
 }
 
 export type DemoEvent =
+  | { id: string; type: 'admin_adjustment'; day: number; storeId: string; sku: string; qty: number; reason: string }
   | { id: string; type: 'sale'; day: number; storeId: string; sku: string; qty: number }
   | { id: string; type: 'stockout'; day: number; storeId: string; sku: string; qty: 0 }
   | { id: string; type: 'replenishment_created'; day: number; storeId: string; sku: string; qty: number }
@@ -107,10 +108,22 @@ export interface DemoOrder {
 }
 
 export interface SimulationState {
+  manualAdjustments: ManualAdjustment[];
   day: number;
   inventory: Record<string, StockRecord>;
   events: DemoEvent[];
   pendingReceipts: PendingReceipt[];
   manualOrders: ManualOrder[];
   orders: DemoOrder[];
+}
+
+export const ADJUSTMENT_REASONS = ['Manual Recount', 'Damaged / Shrink', 'Direct Sale', 'Admin Restock'] as const;
+export type AdjustmentReason = typeof ADJUSTMENT_REASONS[number];
+export interface ManualAdjustment {
+  id: string;
+  day: number;
+  storeId: string;
+  sku: string;
+  targetOnHand: number;
+  reason: AdjustmentReason;
 }

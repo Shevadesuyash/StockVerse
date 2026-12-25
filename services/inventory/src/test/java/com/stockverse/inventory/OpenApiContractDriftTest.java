@@ -34,6 +34,7 @@ class OpenApiContractDriftTest {
         Map<String, Object> components = (Map<String, Object>) root.get("components");
         Map<String, Map<String, Object>> schemas = (Map<String, Map<String, Object>>) components.get("schemas");
         Map<String, Class<?>> dtoTypes = Map.ofEntries(
+                Map.entry("AdjustStockRequest", AdjustStockRequest.class),
                 Map.entry("HealthResponse", HealthResponse.class), Map.entry("StockItem", StockItem.class),
                 Map.entry("StockListResponse", StockListResponse.class), Map.entry("CreateReservationRequest", CreateReservationRequest.class),
                 Map.entry("Reservation", Reservation.class), Map.entry("SuggestionListResponse", SuggestionListResponse.class),

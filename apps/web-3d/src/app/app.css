@@ -26,7 +26,7 @@ button { color: inherit; }
 .eyebrow, .panel-kicker, .select-control > span, .speed-select > span, .chart-title, .footer-note, .date-display, .timeline-labels, .mode-pill, .overview-foot > span, .stock-total > div > span { font-family: var(--mono); letter-spacing: .12em; }
 .eyebrow { font-size: 9px; color: #9aa9a0; }
 
-.topbar { position: absolute; top: 20px; left: 24px; right: 24px; min-height: 68px; display: flex; align-items: center; gap: 23px; border-radius: 17px; padding: 0 20px; pointer-events: auto; }
+.topbar { position: absolute; top: 20px; left: 24px; right: 24px; min-height: 68px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-radius: 17px; padding: 12px 20px; pointer-events: auto; }
 .brand-lockup { display: flex; align-items: center; gap: 11px; color: inherit; text-decoration: none; min-width: 190px; }
 .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; color: #1a3429; background: #91d5b3; border-radius: 12px; font-family: 'Segoe UI', sans-serif; font-weight: 800; font-size: 21px; transform: rotate(-5deg); }
 .brand-lockup strong { display: block; font-family: 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.08; letter-spacing: -.06em; }
@@ -163,6 +163,22 @@ button { color: inherit; }
 :where(button, a, select, input, [tabindex]):focus-visible { outline: 3px solid #a8f0d0; outline-offset: 3px; box-shadow: 0 0 0 5px #071b15; }
 .status-symbol { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 8px 0 0; border: 1px solid; border-radius: 5px; background: #101a16; font-style: normal; font-size: 11px; font-weight: 900; }
 .polish-controls { display: flex; gap: 6px; }
+select { appearance: none; -webkit-appearance: none; }
+.stock-adjustment { display: grid; gap: 8px; margin: 14px 0; padding: 12px; border: 1px solid #ffffff40; border-radius: 10px; }
+.stock-adjustment label { display: grid; gap: 4px; font-size: 12px; }
+.stock-adjustment input, .stock-adjustment select, .stock-adjustment button { min-height: 32px; background: #193c2d; color: #fff; border: 1px solid #7fba9d; border-radius: 5px; padding: 5px; }
+.adjustment-deltas { display: flex; gap: 8px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.network-view .maplibregl-ctrl-bottom-right { bottom: 44px; }
+@media (min-width: 901px) and (max-width: 1600px) {
+  .topbar { gap: 10px; padding: 10px 12px; }
+  .topbar .mode-tab.disabled { display: none; }
+  .topbar .select-control { min-width: 100px; }
+  .topbar .sku-keyboard-control select { max-width: 140px; }
+  .topbar .polish-controls { align-items: center; }
+  .overview-panel, .sku-panel { top: 158px; }
+  .sku-panel { max-height: calc(100vh - 300px); }
+}
 .onboarding-scrim { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px; background: #020705a8; backdrop-filter: blur(7px); pointer-events: auto; }
 .onboarding-card { width: min(440px, 100%); padding: 28px; border-radius: 20px; }
 .onboarding-card h1 { margin: 14px 0 8px; font-size: 25px; }

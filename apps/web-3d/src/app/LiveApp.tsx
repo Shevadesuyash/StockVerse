@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { RoleSwitcher } from '../ui/RoleSwitcher';
+import { StockAdjustmentControls } from '../ui/StockAdjustmentControls';
+import { useAdjustStock } from '../api/hooks';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useQueries } from '@tanstack/react-query';
 import { DEMO_SEED } from '../demo/seed';
@@ -14,6 +17,8 @@ import { describeApiError } from '../api/client';
 import './live.css';
 
 export function LiveApp() {
+  const role = useStockVerseStore((state) => state.role);
+  const adjustStock = useAdjustStock();
   const storeId = useStockVerseStore((state) => state.storeId);
   const setStore = useStockVerseStore((state) => state.setStore);
   const mode = useStockVerseStore((state) => state.mode);
@@ -31,6 +36,7 @@ export function LiveApp() {
   const [liveRoutes, setLiveRoutes] = useState<LiveTruckRoute[]>([]);
   const [notice, setNotice] = useState('Live services connected');
   const [problem, setProblem] = useState<string | null>(null);
+  const [adjustmentEvents, setAdjustmentEvents] = useState<string[]>([]);
   const stores = DEMO_SEED.stores;
   const store = stores.find((item) => item.id === storeId) ?? stores[0];
   const sku = DEMO_SEED.skus.find((item) => item.id === skuId) ?? DEMO_SEED.skus[0];
@@ -96,6 +102,7 @@ export function LiveApp() {
   };
 
   const submitReplenishment = async () => {
+    if (role === 'viewer') return;
     setProblem(null);
     try {
       const qty = Math.max(1, suggestion?.suggestedQty ?? 8);
@@ -123,6 +130,7 @@ export function LiveApp() {
   };
 
   const reserveOne = async () => {
+    if (role === 'viewer') return;
     setProblem(null);
     try {
       const reservation = await createReservation.mutateAsync({ storeId: store.id, sku: sku.id, qty: 1 });
@@ -152,6 +160,7 @@ export function LiveApp() {
           />
         </div>}
     <header className="live-topbar glass-panel">
+      <RoleSwitcher />
       <div className="live-brand"><span>SV</span><div><strong>StockVerse</strong><small>LIVE OPERATIONS</small></div></div>
       <nav aria-label="Modes"><button type="button" className={mode === 'network' ? 'active' : ''} onClick={() => setMode('network')}>Network</button><button type="button" className={mode === 'store' ? 'active' : ''} onClick={() => setMode('store')}>Store</button></nav>
       <label>Store<select aria-label="Store selector" value={store.id} onChange={(event) => setStore(event.target.value)}>{stores.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
@@ -160,6 +169,12 @@ export function LiveApp() {
       <span className="live-connection"><i />LIVE SERVICES</span>
     </header>
     <OnboardingTour />
+    {mode === 'store' && <aside className="live-overview glass-panel" aria-label="Live inventory overview">
+      <strong>{store.name} overview</strong>
+      <p>{liveStoreHealth[store.id]?.stockUnits ?? '—'} units on hand</p>
+      <p>{liveStoreHealth[store.id]?.critical ?? 0} critical · {liveStoreHealth[store.id]?.low ?? 0} low</p>
+      <div aria-label="Activity feed" aria-live="polite">{adjustmentEvents.slice(-3).reverse().map((message, index) => <p key={`${index}:${message}`}>{message}</p>)}</div>
+    </aside>}
     {mode === 'store' && <aside className="live-sku-panel glass-panel" aria-label="Live SKU details" data-testid="live-sku-detail-panel">
       <div className="live-panel-head"><div><span className="eyebrow">LIVE SKU · {sku.id}</span><h2>{sku.name}</h2><small>{store.name} · {sku.category}</small></div><select aria-label="SKU selector" value={sku.id} onChange={(event) => setSkuId(event.target.value)}>{DEMO_SEED.skus.map((item) => <option key={item.id} value={item.id}>{item.id} · {item.name}</option>)}</select></div>
       {stockQuery.isLoading ? <p>Loading inventory…</p> : stockQuery.isError ? <p className="live-error">Inventory service unavailable</p> : <div className="live-stock-stats"><span><small>ON HAND</small><strong data-testid="live-on-hand">{selectedStock?.onHand ?? '—'}</strong></span><span><small>AVAILABLE</small><strong>{selectedStock?.available ?? '—'}</strong></span><span><small>DAYS COVER</small><strong>{selectedStock?.daysOfCover.toFixed(1) ?? '—'}</strong></span></div>}
@@ -168,7 +183,13 @@ export function LiveApp() {
         {forecastQuery.isLoading ? <p>Forecasting demand…</p> : forecast.length ? <ResponsiveContainer width="100%" height={145}><AreaChart data={forecast} margin={{ top: 8, right: 4, bottom: 0, left: -22 }}><defs><linearGradient id="liveForecast" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7ee2b8" stopOpacity={0.42} /><stop offset="100%" stopColor="#7ee2b8" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#ffffff17" vertical={false} /><XAxis dataKey="date" tick={{ fill: '#9ba8a1', fontSize: 9 }} axisLine={false} tickLine={false} /><YAxis tick={{ fill: '#9ba8a1', fontSize: 9 }} axisLine={false} tickLine={false} /><Tooltip contentStyle={{ background: '#12211b', border: '1px solid #ffffff22', borderRadius: 8 }} /><Area dataKey="high" stroke="none" fill="#7ee2b8" fillOpacity={0.08} /><Area dataKey="demand" stroke="#7ee2b8" strokeWidth={2} fill="url(#liveForecast)" /><Area dataKey="low" stroke="#7ee2b8" strokeOpacity={0.42} strokeDasharray="3 3" fill="none" /></AreaChart></ResponsiveContainer> : <p className="live-error">No forecast available</p>}
       </div>
       <div className="live-suggestion"><span>TPOP SUGGESTION</span><strong>{suggestionsQuery.isLoading ? '…' : suggestion?.suggestedQty ?? 0} units</strong></div>
-      <div className="live-actions"><button type="button" data-testid="create-live-replenishment" disabled={createOrder.isPending || planDelivery.isPending || receiveOrder.isPending} onClick={() => void submitReplenishment()}>{createOrder.isPending || planDelivery.isPending ? 'Planning delivery…' : 'Create replenishment'}</button><button type="button" className="secondary" onClick={() => void reserveOne()} disabled={createReservation.isPending}>Reserve 1 unit</button></div>
+      <div className="live-actions"><button type="button" data-testid="create-live-replenishment" disabled={role === 'viewer' || createOrder.isPending || planDelivery.isPending || receiveOrder.isPending} onClick={() => void submitReplenishment()}>{createOrder.isPending || planDelivery.isPending ? 'Planning delivery…' : 'Create replenishment'}</button><button type="button" className="secondary" onClick={() => void reserveOne()} disabled={role === 'viewer' || createReservation.isPending}>Reserve 1 unit</button></div>
+      {selectedStock && <StockAdjustmentControls key={`${store.id}:${sku.id}:${selectedStock.onHand}:${role}`} onHand={selectedStock.onHand} reserved={selectedStock.reserved} pending={adjustStock.isPending} onUpdate={async (targetOnHand, reason) => {
+        if (role !== 'admin') return;
+        const result = await adjustStock.mutateAsync({ storeId: store.id, sku: sku.id, targetOnHand, reason, idempotencyKey: crypto.randomUUID() });
+        setNotice(`Admin stock adjustment · ${result.sku} · ${result.onHand} units · ${reason}`);
+        setAdjustmentEvents((events) => [...events, `${store.name} · Admin stock adjustment · ${result.sku} · ${result.onHand} units · ${reason}`]);
+      }} />}
       {lastOrder && <div className="live-order-status" data-testid="live-order-status"><span>ORDER {lastOrder.id.slice(0, 8)}</span><strong>{lastOrder.qty} × {lastOrder.sku} · {lastOrder.status}</strong></div>}
     </aside>}
     <div className="live-toast" role="status" aria-live="polite">{errorText ? <span className="live-error">{errorText}</span> : notice}</div>

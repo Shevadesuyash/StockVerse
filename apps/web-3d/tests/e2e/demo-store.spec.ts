@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('demo store renders a canvas and opens SKU details from a shelf', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => {
     const stats = { current: 0, maxPerFrame: 0 };
     (window as Window & { __stockverseDrawStats?: typeof stats }).__stockverseDrawStats = stats;
@@ -30,13 +31,16 @@ test('demo store renders a canvas and opens SKU details from a shelf', async ({ 
   const externalRequests: string[] = [];
   const browserErrors: string[] = [];
   const consoleErrors: string[] = [];
+  const httpErrors: string[] = [];
+  page.on('response', (response) => { if (response.status() >= 400) httpErrors.push(`${response.status()} ${response.url()}`); });
   page.on('request', (request) => {
     if (/^https?:\/\//.test(request.url()) && !request.url().startsWith('http://127.0.0.1:4173')) externalRequests.push(request.url());
   });
   page.on('pageerror', (error) => browserErrors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
-  await page.goto('/');
+  await page.goto('./');
+  await expect(page.locator('[data-demo-mode="true"]')).toBeVisible({ timeout: 60_000 });
   const skipGuide = page.getByRole('button', { name: 'Skip guide' });
   if (await skipGuide.isVisible().catch(() => false)) await skipGuide.click();
   await expect(page.locator('[data-demo-mode="true"]')).toBeVisible();
@@ -60,6 +64,15 @@ test('demo store renders a canvas and opens SKU details from a shelf', async ({ 
 
   await page.getByTestId('shelf-hit').first().click();
   await expect(page.getByTestId('sku-detail-panel')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create replenishment' })).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Role', exact: true }).selectOption('admin');
+  const target = page.getByRole('spinbutton', { name: 'Target on hand' });
+  const originalStock = Number(await target.inputValue());
+  await page.getByRole('button', { name: '-1', exact: true }).click();
+  await page.getByRole('button', { name: 'Update Stock', exact: true }).click();
+  await expect(target).toHaveValue(String(Math.max(0, originalStock - 1)));
+  await expect(page.getByText('Admin stock adjustment', { exact: true }).last()).toBeVisible();
+  await expect.poll(() => page.locator('.topbar').evaluate((bar) => Array.from(bar.querySelectorAll('select,button')).filter((node) => (node as HTMLElement).offsetWidth > 0).every((node) => node.getBoundingClientRect().right <= innerWidth))).toBe(true);
   await page.getByRole('button', { name: 'Create replenishment' }).click();
   const orderTimeline = page.getByTestId('order-timeline');
   await expect(orderTimeline).toContainText('pending');
@@ -68,6 +81,8 @@ test('demo store renders a canvas and opens SKU details from a shelf', async ({ 
   await page.getByRole('button', { name: 'Network', exact: true }).click();
   await expect(page.getByTestId('network-map')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('network-store-marker')).toHaveCount(3, { timeout: 60_000 });
+  await expect(page.getByTestId('network-hub-marker')).toBeVisible();
+  await expect.poll(async () => Number(await page.getByTestId('network-map').getAttribute('data-route-count'))).toBeGreaterThan(0);
   await expect(page.getByText('© OpenStreetMap contributors')).toBeVisible();
   await page.getByRole('button', { name: 'Play simulation' }).click();
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeVisible();
@@ -88,4 +103,5 @@ test('demo store renders a canvas and opens SKU details from a shelf', async ({ 
   expect(externalRequests).toEqual([]);
   expect(browserErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
+  expect(httpErrors).toEqual([]);
 });

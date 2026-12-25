@@ -6,8 +6,11 @@ import { DEMO_SEED } from '../demo/seed';
 import { getStock, getStockHistory } from '../demo/simulator';
 import { averageDemand } from '../lib/forecast';
 import { useStockVerseStore } from '../state/store';
+import { StockAdjustmentControls } from './StockAdjustmentControls';
 
 export function SkuPanel() {
+  const role = useStockVerseStore((state) => state.role);
+  const adjustStock = useStockVerseStore((state) => state.adjustStock);
   const selectedSkuId = useStockVerseStore((state) => state.selectedSku);
   const storeId = useStockVerseStore((state) => state.storeId);
   const simulation = useStockVerseStore((state) => state.simulation);
@@ -16,6 +19,7 @@ export function SkuPanel() {
   const sku = DEMO_SEED.skus.find((item) => item.id === selectedSkuId);
   const stock = sku ? getStock(DEMO_SEED, simulation, storeId, sku.id) : undefined;
   const displayStockRef = useRef(stock?.onHand ?? 0);
+  const previousKey = useRef('');
   const [displayStock, setDisplayStock] = useState(displayStockRef.current);
   const forecast = useMemo(() => sku ? forecastSku(DEMO_SEED, sku, simulation.day, 14) : [], [sku, simulation.day]);
   const stockHistory = useMemo(() => sku ? getStockHistory(DEMO_SEED, simulation, storeId, sku.id) : [], [simulation, sku, storeId]);
@@ -23,13 +27,20 @@ export function SkuPanel() {
 
   useEffect(() => {
     if (!stock) return undefined;
+    const key = `${storeId}:${selectedSkuId}`;
+    if (previousKey.current !== key) {
+      previousKey.current = key;
+      displayStockRef.current = stock.onHand;
+      setDisplayStock(stock.onHand);
+      return undefined;
+    }
     const start = displayStockRef.current;
     const target = stock.onHand;
     if (start === target) return undefined;
     const startedAt = performance.now();
     let frame = 0;
     const animate = (now: number) => {
-      const progress = Math.min(1, (now - startedAt) / 720);
+      const progress = Math.max(0, Math.min(1, (now - startedAt) / 720));
       const eased = 1 - (1 - progress) * (1 - progress);
       const next = Math.round(start + (target - start) * eased);
       displayStockRef.current = next;
@@ -38,7 +49,7 @@ export function SkuPanel() {
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [stock]);
+  }, [stock, storeId, selectedSkuId]);
   if (!sku || !stock) return null;
   const demand = averageDemand(DEMO_SEED, sku, storeId, simulation.day);
   const status = getStockStatus(stock.onHand, stock.capacity, demand);
@@ -59,7 +70,7 @@ export function SkuPanel() {
             <CartesianGrid stroke="#ffffff17" vertical={false} />
             <XAxis dataKey="date" tick={{ fill: '#9ba8a1', fontSize: 9 }} tickLine={false} axisLine={false} interval={3} />
             <YAxis tick={{ fill: '#9ba8a1', fontSize: 9 }} tickLine={false} axisLine={false} />
-            <Tooltip contentStyle={{ background: '#182621', border: '1px solid #ffffff20', borderRadius: 9, color: '#f4f2ea' }} />
+            <Tooltip itemStyle={{ color: '#f4f2ea' }} labelStyle={{ color: '#f4f2ea' }} contentStyle={{ background: '#182621', border: '1px solid #ffffff20', borderRadius: 9, color: '#f4f2ea' }} />
             <Area dataKey="high" stroke="none" fill="#85cbb044" />
             <Area dataKey="low" stroke="none" fill="#17251f" />
             <Bar dataKey="demand" fill="#75c9a4" radius={[3, 3, 0, 0]} maxBarSize={13} />
@@ -76,7 +87,8 @@ export function SkuPanel() {
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <button className="replenish-button" type="button" onClick={() => createReplenishment(sku.id)}><span>＋</span> Create replenishment</button>
+      <button className="replenish-button" type="button" disabled={role === 'viewer'} onClick={() => createReplenishment(sku.id)}><span>＋</span> Create replenishment</button>
+      <StockAdjustmentControls key={`${storeId}:${sku.id}:${stock.onHand}:${role}`} onHand={stock.onHand} reserved={stock.reserved} onUpdate={(target, reason) => adjustStock(sku.id, target, reason)} />
       {event && <p className="replenish-feedback">Order logged · +{event.qty} units inbound</p>}
       <p className="local-only-note">Demo action · saved in this simulation</p>
     </aside>

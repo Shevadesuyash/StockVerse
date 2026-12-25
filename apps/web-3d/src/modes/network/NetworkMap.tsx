@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { DEMO_SEED } from '../../demo/seed';
 import { useStockVerseStore } from '../../state/store';
 import { aggregateStoreHealth, interpolateRoute, type RouteCoordinate } from '../../lib/network';
@@ -108,6 +109,7 @@ export function NetworkMap({ liveMode = false, storeHealth, liveRoutes = NO_LIVE
     void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([maplibre]) => {
       if (disposed || !container.current) return;
       maplibreRef.current = maplibre;
+      maplibre.setWorkerUrl(maplibreWorkerUrl);
       const mapInstance = new maplibre.Map({
       container: container.current,
       style: LOCAL_STYLE,
@@ -138,6 +140,10 @@ export function NetworkMap({ liveMode = false, storeHealth, liveRoutes = NO_LIVE
         mapInstance.addLayer({ id: 'demo-routes-line', type: 'line', source: 'demo-routes', paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.82, 'line-dasharray': [1.4, 1.3] } });
         const hubElement = document.createElement('div');
         hubElement.className = 'network-hub-marker';
+        hubElement.dataset.testid = 'network-hub-marker';
+        mapInstance.on('idle', () => {
+          if (container.current) container.current.dataset.routeCount = String(mapInstance.queryRenderedFeatures(undefined, { layers: ['demo-routes-line'] }).length);
+        });
         hubElement.innerHTML = '<span>✦</span><strong>WEST HUB</strong>';
         hubMarker.current = new maplibre.Marker({ element: hubElement, anchor: 'bottom' }).setLngLat(DEMO_SEED.hub.position).addTo(mapInstance);
 

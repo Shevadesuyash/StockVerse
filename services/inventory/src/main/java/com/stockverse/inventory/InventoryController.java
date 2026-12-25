@@ -22,6 +22,11 @@ public class InventoryController {
     @GetMapping("/health")
     public HealthResponse health() { return new HealthResponse("ok"); }
 
+    @PostMapping("/v1/stock/adjust")
+    public StockItem adjustStock(@Valid @RequestBody AdjustStockRequest request) {
+        return inventory.adjustStock(request);
+    }
+
     @GetMapping("/v1/stores/{id}/stock")
     public StockListResponse getStoreStock(@PathVariable String id) { return inventory.getStock(id); }
 

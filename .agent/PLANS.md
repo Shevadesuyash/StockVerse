@@ -1,3 +1,13 @@
+# Phase 9 — Admin controls and deployment hotfix
+
+Implement on `feat/phase-9-admin-controls-hotfix`, created from main. First extend the inventory OpenAPI contract with an idempotent stock-adjustment request and StockItem response, then regenerate clients. Add an audited Flyway migration and transactional conditional stock updates that reject negative or reserved-stock violations and replay the original response on duplicate keys.
+
+Repair forecasting container dependencies and configurable seed discovery, and capture Compose failure logs in CI. Bundle the MapLibre worker explicitly, exercise built assets through Vite preview, and fix HUD layout, attribution placement, SKU animation bounds, and chart contrast.
+
+Add viewer/operator/admin UI capabilities in demo and live modes, with shared adjustment controls. These locally selected roles are UI capabilities, not authenticated server authorization; document that distinction. Persist deterministic demo adjustments through replay and expose events, shelf fill, KPIs, and network health from the same updated state. Live adjustments invalidate stock queries after the server confirms the update.
+
+Verify replay and role guards with unit tests, SQL constraints/idempotency with PostgreSQL integration tests, and admin edits plus map navigation and zero HTTP failures with production-browser tests. Run forecasting checks, inventory Maven verify, all web checks including generated-client freshness and bundle budget, and git diff --check. Update README, review only scoped files for accidental secrets, commit, and push the feature branch without modifying main or the untracked evidence document.
+
 # Phase 0 — Repo scaffold
 
 ## Objective

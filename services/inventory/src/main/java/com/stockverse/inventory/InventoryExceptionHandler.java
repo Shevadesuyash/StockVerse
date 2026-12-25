@@ -27,6 +27,11 @@ public class InventoryExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, detail);
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ApiError> invalidAdjustment(org.springframework.web.server.ResponseStatusException exception) {
+        return error(HttpStatus.valueOf(exception.getStatusCode().value()), exception.getReason());
+    }
+
     private ResponseEntity<ApiError> error(HttpStatus status, String detail) {
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(new ApiError("about:blank", status.getReasonPhrase(), status.value(), detail));

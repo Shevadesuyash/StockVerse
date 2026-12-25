@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -158,7 +159,7 @@ def evaluate(frame: pd.DataFrame) -> Evaluation:
 
 @lru_cache(maxsize=1)
 def seed_evaluation() -> Evaluation:
-    seed_path = Path(__file__).resolve().parents[3] / "infra" / "seed" / "forecasting_seed.csv"
+    seed_path = Path(os.getenv("FORECASTING_SEED_PATH") or Path(__file__).resolve().parents[3] / "infra" / "seed" / "forecasting_seed.csv")
     seed = pd.read_csv(seed_path, parse_dates=["ds"])
     return evaluate(seed)
 

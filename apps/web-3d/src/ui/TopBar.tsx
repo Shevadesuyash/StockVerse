@@ -1,4 +1,5 @@
 import { RETAIL_CATEGORIES } from '../demo/types';
+import { RoleSwitcher } from './RoleSwitcher';
 import { DEMO_SEED } from '../demo/seed';
 import { playUiTone } from '../lib/audio';
 import { useStockVerseStore } from '../state/store';
@@ -67,6 +68,7 @@ export function TopBar() {
       </div>
       </>}
       <div className="polish-controls">
+        <RoleSwitcher />
         {mode === 'store' && <button type="button" className="toggle-button" aria-label={cameraTourActive ? 'Stop story tour' : 'Start story tour'} aria-pressed={cameraTourActive} onClick={() => cameraTourActive ? stopCameraTour() : startCameraTour()}>{cameraTourActive ? 'Stop story' : 'Story tour'}</button>}
         <button type="button" className="toggle-button" aria-label="Sound effects" aria-pressed={soundEnabled} onClick={() => { toggleSound(); playUiTone(!soundEnabled, 'toggle'); }}>{soundEnabled ? 'Sound on' : 'Sound off'}</button>
       </div>

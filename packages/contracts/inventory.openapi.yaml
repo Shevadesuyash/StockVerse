@@ -11,6 +11,25 @@ tags:
   - name: Reservations
   - name: Replenishment
 paths:
+  /v1/stock/adjust:
+    post:
+      tags: [Stock]
+      operationId: adjustStock
+      summary: Adjust stock with an audited idempotency key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdjustStockRequest' }
+      responses:
+        '200':
+          description: Updated stock or original response for a replayed key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /health:
     get:
       tags: [Health]
@@ -173,6 +192,22 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ApiError' }
   schemas:
+    AdjustStockRequest:
+      type: object
+      additionalProperties: false
+      required: [storeId, sku, reason, idempotencyKey]
+      oneOf:
+        - required: [delta]
+          not: { required: [targetOnHand] }
+        - required: [targetOnHand]
+          not: { required: [delta] }
+      properties:
+        storeId: { type: string, minLength: 1, maxLength: 80 }
+        sku: { type: string, minLength: 1, maxLength: 80 }
+        delta: { type: integer, minimum: -2147483648, maximum: 2147483647 }
+        targetOnHand: { type: integer, minimum: 0, maximum: 2147483647 }
+        reason: { type: string, enum: ['Manual Recount', 'Damaged / Shrink', 'Direct Sale', 'Admin Restock'] }
+        idempotencyKey: { type: string, minLength: 1, maxLength: 128 }
     HealthResponse:
       type: object
       additionalProperties: false

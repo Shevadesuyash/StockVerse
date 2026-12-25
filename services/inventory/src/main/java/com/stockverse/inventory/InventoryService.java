@@ -42,6 +42,40 @@ public class InventoryService {
         return new StockListResponse(storeId, items);
     }
 
+    @Transactional
+    public StockItem adjustStock(AdjustStockRequest request) {
+        if ((request.delta() == null) == (request.targetOnHand() == null)
+                || !List.of("Manual Recount", "Damaged / Shrink", "Direct Sale", "Admin Restock").contains(request.reason())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Supply exactly one of delta or targetOnHand and a valid reason");
+        }
+        // Transaction-scoped key lock serializes duplicate requests, including across different SKUs.
+        // Hash collisions only serialize unrelated work; the full key still determines identity.
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> { }, request.idempotencyKey());
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        try {
+            String payload = mapper.writeValueAsString(request);
+            var previous = jdbc.query("SELECT request_json, response_json FROM stock_adjustments WHERE idempotency_key = ?",
+                    (rs, row) -> new String[] {rs.getString(1), rs.getString(2)}, request.idempotencyKey());
+            if (!previous.isEmpty()) {
+                if (!previous.getFirst()[0].equals(payload)) throw new ReservationConflictException("Idempotency key was already used for a different request");
+                return mapper.readValue(previous.getFirst()[1], StockItem.class);
+            }
+            requireStock(request.storeId(), request.sku());
+            // Bigint arithmetic avoids integer overflow before the bounds predicate is evaluated.
+            int updated = jdbc.update("UPDATE stock SET on_hand = COALESCE(?::bigint, on_hand::bigint + ?::bigint) "
+                    + "WHERE store_id = ? AND sku = ? AND COALESCE(?::bigint, on_hand::bigint + ?::bigint) BETWEEN reserved AND 2147483647",
+                    request.targetOnHand(), request.delta(), request.storeId(), request.sku(), request.targetOnHand(), request.delta());
+            if (updated != 1) throw new ReservationConflictException("Stock must remain nonnegative and at least reserved stock");
+            StockItem result = getStock(request.storeId()).items().stream().filter(item -> item.sku().equals(request.sku())).findFirst().orElseThrow();
+            jdbc.update("INSERT INTO stock_adjustments (idempotency_key, request_json, response_json) VALUES (?, ?, ?)",
+                    request.idempotencyKey(), payload, mapper.writeValueAsString(result));
+            return result;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+            throw new IllegalStateException("Cannot serialize stock adjustment", error);
+        }
+    }
+
     public Reservation createReservation(CreateReservationRequest request, String headerKey) {
         String key = headerKey == null || headerKey.isBlank() ? request.idempotencyKey() : headerKey;
         if (!request.idempotencyKey().equals(key)) throw new ReservationConflictException("Header and body idempotency keys must match");

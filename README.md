@@ -1,5 +1,19 @@
 # StockVerse
 
+## Phase 9: stock controls and production fixes
+
+For subpath deployment tests, set `VITE_BASE_PATH=/stockverse/` for both build and preview, and `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173/stockverse/` for Playwright.
+
+The Role selector defaults to Viewer (read-only). Operator enables replenishment and reservations; Admin additionally enables stock recounts. Select a SKU, use the -5/-1/+1/+5 buttons or enter an exact target, choose a reason, and press Update Stock. Demo adjustments are deterministic records retained when scrubbing the timeline; stock, shelf colors/fill, overview totals, activity feed, and network health use the same state. Reloading the page starts a fresh demo.
+
+Live adjustments use `POST /v1/stock/adjust` with `storeId`, `sku`, exactly one of `delta` or `targetOnHand`, `reason`, and `idempotencyKey`. PostgreSQL atomically rejects counts below reserved stock, audits successful requests in `stock_adjustments` (Flyway V4), and returns the original StockItem for identical retries. Reusing a key with a different payload returns 409. The live UI refreshes inventory and replenishment suggestions after success.
+
+The selectable roles are local UI capabilities, **not authentication or server authorization**. Do not expose these mutation APIs to untrusted users without an authenticated authorization gateway. No authentication credentials are bundled in the client.
+
+Forecasting containers install `libgomp1` for LightGBM's OpenMP runtime and set `FORECASTING_SEED_PATH=/app/infra/seed/forecasting_seed.csv`; local runs fall back to the repository seed. This is the only added runtime dependency; no JavaScript, Python, or Maven package was added. Compose CI prints service logs on failure.
+
+Run `pnpm --filter @stockverse/web-3d build` before `pnpm --filter @stockverse/web-3d test:e2e`: browser tests now use Vite preview and verify shipped assets, Admin edits, network markers/routes, and zero HTTP errors. MapLibre's worker is emitted as a Vite asset honoring `VITE_BASE_PATH`. For live setup use `docker compose -f infra/docker-compose.yml up --build --wait`.
+
 ## Phase 8: release polish
 
 ```mermaid
