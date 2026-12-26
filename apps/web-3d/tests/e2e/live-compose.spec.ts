@@ -12,8 +12,8 @@ test('@live Compose services support network to store replenishment delivery', a
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
   await page.goto('/');
-  const skipGuide = page.getByRole('button', { name: 'Skip guide' });
-  if (await skipGuide.isVisible().catch(() => false)) await skipGuide.click();
+  await page.getByRole('button', { name: 'Skip guide' }).click();
+  await expect(page.locator('.onboarding-scrim')).toBeHidden();
   await page.getByRole('combobox', { name: 'Role', exact: true }).selectOption('operator');
   await expect(page.locator('[data-demo-mode="false"]')).toBeVisible();
   await expect(page.getByTestId('network-map')).toBeVisible();
