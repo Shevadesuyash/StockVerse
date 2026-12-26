@@ -12,10 +12,14 @@ test('@live Compose services support network to store replenishment delivery', a
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
   await page.goto('/');
+  await page.getByRole('button', { name: 'Skip guide' }).click();
+  await expect(page.locator('.onboarding-scrim')).toBeHidden();
+  await page.getByRole('combobox', { name: 'Role', exact: true }).selectOption('operator');
   await expect(page.locator('[data-demo-mode="false"]')).toBeVisible();
   await expect(page.getByTestId('network-map')).toBeVisible();
-  await page.getByRole('button', { name: 'Fly to Central Market' }).click();
-  await expect(page.getByTestId('store-scene canvas').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('network-store-marker')).toHaveCount(3, { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Fly to Central Market' }).dispatchEvent('click');
+  await expect(page.locator('[data-testid="store-scene"] canvas').first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('live-sku-detail-panel')).toBeVisible();
   await expect(page.getByTestId('live-forecast-chart').locator('svg')).toBeVisible({ timeout: 60_000 });
   const initialStock = Number(await page.getByTestId('live-on-hand').textContent());

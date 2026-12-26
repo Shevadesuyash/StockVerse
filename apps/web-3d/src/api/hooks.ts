@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { describeApiError, forecastingApi, inventoryApi, routingApi } from './client';
+import type { components } from './generated/inventory';
 
 async function requireResponse<T>(result: { data?: T; error?: unknown; response: Response }): Promise<T> {
   if (result.error !== undefined) {
@@ -10,6 +11,19 @@ async function requireResponse<T>(result: { data?: T; error?: unknown; response:
 }
 
 export const stockKey = (storeId: string) => ['stock', storeId] as const;
+
+export function useAdjustStock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: components['schemas']['AdjustStockRequest']) => requireResponse(await inventoryApi.POST('/v1/stock/adjust', { body: input })),
+    onSuccess: async (stock) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: stockKey(stock.storeId) }),
+        queryClient.invalidateQueries({ queryKey: suggestionsKey(stock.storeId) }),
+      ]);
+    },
+  });
+}
 export const suggestionsKey = (storeId: string) => ['suggestions', storeId] as const;
 export const forecastKey = (storeId: string, sku: string) => ['forecast', storeId, sku] as const;
 

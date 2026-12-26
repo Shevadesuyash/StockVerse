@@ -1,4 +1,6 @@
 FROM python:3.11-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
+ENV FORECASTING_SEED_PATH=/app/infra/seed/forecasting_seed.csv
 
 WORKDIR /app/services/forecasting
 COPY services/forecasting/pyproject.toml ./pyproject.toml

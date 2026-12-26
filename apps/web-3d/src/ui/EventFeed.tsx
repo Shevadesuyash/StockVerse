@@ -3,6 +3,7 @@ import { getDayDate } from '../demo/simulator';
 import { DEMO_SEED } from '../demo/seed';
 
 const labels = {
+  admin_adjustment: 'Admin stock adjustment',
   sale: 'Demand fulfilled',
   stockout: 'Shelf stockout',
   replenishment_created: 'Replenishment queued',

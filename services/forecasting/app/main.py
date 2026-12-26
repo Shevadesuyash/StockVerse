@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -15,7 +16,8 @@ from app.schemas import (
 )
 
 app = FastAPI(title="StockVerse Forecasting", version="0.2.0")
-SEED_PATH = Path(__file__).resolve().parents[3] / "infra" / "seed" / "forecasting_seed.csv"
+SEED_SKU_ALIASES = {"SKU-001": "sku-rice", "SKU-002": "sku-milk"}
+SEED_PATH = Path(os.getenv("FORECASTING_SEED_PATH") or Path(__file__).resolve().parents[3] / "infra" / "seed" / "forecasting_seed.csv")
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -52,6 +54,8 @@ def get_store_sku_forecast(
     unique_id = f"{storeId}::{sku}"
     seed = pd.read_csv(SEED_PATH, parse_dates=["ds"])
     series = seed[seed["unique_id"] == unique_id]
+    if series.empty and sku in SEED_SKU_ALIASES:
+        series = seed[seed["unique_id"] == f"{storeId}::{SEED_SKU_ALIASES[sku]}"]
     if series.empty:
         raise HTTPException(status_code=404, detail="Store/SKU series not found")
     points = forecast(series, horizon)

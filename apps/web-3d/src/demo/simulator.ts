@@ -1,13 +1,13 @@
 import { createRng } from '../lib/random';
 import { DEMO_DAYS } from './seed';
-import type { DemoEvent, DemoOrder, DemoSeed, ManualOrder, PendingReceipt, SimulationState, StockRecord } from './types';
+import type { AdjustmentReason, ManualAdjustment, DemoEvent, DemoOrder, DemoSeed, ManualOrder, PendingReceipt, SimulationState, StockRecord } from './types';
 
 const MAX_EVENTS = 500;
 
-export function createInitialSimulation(seed: DemoSeed, manualOrders: ManualOrder[] = []): SimulationState {
+export function createInitialSimulation(seed: DemoSeed, manualOrders: ManualOrder[] = [], manualAdjustments: ManualAdjustment[] = []): SimulationState {
   const inventory = Object.fromEntries(seed.initialStock.map((stock) => [`${stock.storeId}:${stock.sku}`, { ...stock }]));
-  const initial: SimulationState = { day: 0, inventory, events: [], pendingReceipts: [], manualOrders, orders: [] };
-  return applyManualOrders(initial, 0);
+  const initial: SimulationState = { day: 0, inventory, events: [], pendingReceipts: [], manualOrders, manualAdjustments, orders: [] };
+  return applyAdjustments(applyManualOrders(initial, 0));
 }
 
 export function advanceSimulation(seed: DemoSeed, state: SimulationState): SimulationState {
@@ -25,7 +25,7 @@ export function advanceSimulation(seed: DemoSeed, state: SimulationState): Simul
     const key = `${receipt.storeId}:${receipt.sku}`;
     const stock = inventory[key];
     if (stock) {
-      stock.onHand = Math.min(stock.capacity, stock.onHand + receipt.qty);
+      stock.onHand = Math.max(stock.onHand, Math.min(stock.capacity, stock.onHand + receipt.qty));
       stock.available = stock.onHand - stock.reserved;
       arrivalEvents.push({ id: `${receipt.id}:arrived`, type: 'truck_arrived', day, storeId: receipt.storeId, sku: receipt.sku, qty: receipt.qty });
       orders = orders.map((order) => order.id === receipt.id ? { ...order, status: 'delivered' } : order);
@@ -72,12 +72,12 @@ export function advanceSimulation(seed: DemoSeed, state: SimulationState): Simul
     }
   }
 
-  return { ...next, events: [...next.events, ...dayEvents].slice(-MAX_EVENTS) };
+  return applyAdjustments({ ...next, events: [...next.events, ...dayEvents].slice(-MAX_EVENTS) });
 }
 
-export function replaySimulation(seed: DemoSeed, targetDay: number, manualOrders: ManualOrder[] = []): SimulationState {
+export function replaySimulation(seed: DemoSeed, targetDay: number, manualOrders: ManualOrder[] = [], manualAdjustments: ManualAdjustment[] = []): SimulationState {
   const day = Math.max(0, Math.min(DEMO_DAYS - 1, Math.floor(targetDay)));
-  let state = createInitialSimulation(seed, manualOrders);
+  let state = createInitialSimulation(seed, manualOrders, manualAdjustments);
   while (state.day < day) state = advanceSimulation(seed, state);
   return state;
 }
@@ -96,7 +96,7 @@ export function createLocalReplenishment(
     sku,
     qty: 12,
   };
-  return replaySimulation(seed, state.day, [...state.manualOrders, order]);
+  return replaySimulation(seed, state.day, [...state.manualOrders, order], state.manualAdjustments);
 }
 
 export function getStock(seed: DemoSeed, state: SimulationState, storeId: string, sku: string): StockRecord {
@@ -105,7 +105,7 @@ export function getStock(seed: DemoSeed, state: SimulationState, storeId: string
 
 export function getStockHistory(seed: DemoSeed, state: SimulationState, storeId: string, sku: string, length = 14) {
   const firstDay = Math.max(0, state.day - length + 1);
-  let snapshot = createInitialSimulation(seed, state.manualOrders);
+  let snapshot = createInitialSimulation(seed, state.manualOrders, state.manualAdjustments);
   const history: { date: string; onHand: number }[] = [];
   for (let day = 0; day <= state.day; day += 1) {
     if (day >= firstDay) history.push({ date: getDayDate(seed, day).slice(5), onHand: getStock(seed, snapshot, storeId, sku).onHand });
@@ -135,4 +135,26 @@ export function getDayDate(seed: DemoSeed, day: number): string {
   const date = new Date(`${seed.startDate}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() + day);
   return date.toISOString().slice(0, 10);
+}
+
+/** Adjustments occur after daily sales. Absolute recounts make past timeline edits replay deterministically. */
+function applyAdjustments(state: SimulationState): SimulationState {
+  const inventory = { ...state.inventory };
+  const events = [...state.events];
+  for (const adjustment of state.manualAdjustments.filter((item) => item.day === state.day)) {
+    const key = `${adjustment.storeId}:${adjustment.sku}`;
+    const stock = inventory[key];
+    if (!stock) continue;
+    const target = Math.max(stock.reserved, adjustment.targetOnHand);
+    inventory[key] = { ...stock, onHand: target, available: target - stock.reserved };
+    events.push({ ...adjustment, type: 'admin_adjustment', qty: target - stock.onHand });
+  }
+  return { ...state, inventory, events: events.slice(-MAX_EVENTS) };
+}
+
+export function adjustLocalStock(seed: DemoSeed, state: SimulationState, storeId: string, sku: string, targetOnHand: number, reason: AdjustmentReason): SimulationState {
+  const stock = state.inventory[`${storeId}:${sku}`];
+  if (!stock || !Number.isSafeInteger(targetOnHand) || targetOnHand < stock.reserved || targetOnHand > 2147483647) throw new Error('Stock must be an integer at least equal to reserved stock.');
+  const adjustment: ManualAdjustment = { id: `adjust:${state.manualAdjustments.length + 1}`, day: state.day, storeId, sku, targetOnHand, reason };
+  return replaySimulation(seed, state.day, state.manualOrders, [...state.manualAdjustments, adjustment]);
 }

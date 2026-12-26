@@ -1,9 +1,14 @@
 import { create } from 'zustand';
-import { createLocalReplenishment, createInitialSimulation, replaySimulation, advanceSimulation } from '../demo/simulator';
+import { adjustLocalStock, createLocalReplenishment, createInitialSimulation, replaySimulation, advanceSimulation } from '../demo/simulator';
 import { DEMO_SEED, DEMO_DAYS } from '../demo/seed';
-import type { RetailCategory, SimulationState } from '../demo/types';
+import type { AdjustmentReason, RetailCategory, SimulationState } from '../demo/types';
+
+export type Role = 'viewer' | 'operator' | 'admin';
 
 interface StockVerseState {
+  role: Role;
+  setRole: (role: Role) => void;
+  adjustStock: (sku: string, target: number, reason: AdjustmentReason) => void;
   mode: 'network' | 'store';
   storeId: string;
   category: RetailCategory | 'All categories';
@@ -36,6 +41,9 @@ interface StockVerseState {
 }
 
 export const useStockVerseStore = create<StockVerseState>((set) => ({
+  role: 'viewer',
+  setRole: (role) => set({ role }),
+  adjustStock: (sku, target, reason) => set((state) => state.role !== 'admin' ? {} : ({ simulation: adjustLocalStock(DEMO_SEED, state.simulation, state.storeId, sku, target, reason) })),
   mode: import.meta.env.VITE_DEMO_MODE === 'false' ? 'network' : 'store',
   storeId: DEMO_SEED.stores[0].id,
   category: 'All categories',
@@ -60,14 +68,14 @@ export const useStockVerseStore = create<StockVerseState>((set) => ({
   stopCameraTour: () => set({ cameraTourActive: false }),
   selectSku: (selectedSku) => set({ selectedSku }),
   hoverSku: (hoveredSku) => set({ hoveredSku }),
-  seek: (day) => set((state) => ({ simulation: replaySimulation(DEMO_SEED, day, state.simulation.manualOrders) })),
+  seek: (day) => set((state) => ({ simulation: replaySimulation(DEMO_SEED, day, state.simulation.manualOrders, state.simulation.manualAdjustments) })),
   togglePlaying: () => set((state) => ({ playing: !state.playing })),
   setSpeed: (speed) => set({ speed }),
   tick: () => set((state) => {
     if (state.simulation.day >= DEMO_DAYS - 1) return { playing: false };
     return { simulation: advanceSimulation(DEMO_SEED, state.simulation) };
   }),
-  createReplenishment: (sku) => set((state) => ({
+  createReplenishment: (sku) => set((state) => state.role === 'viewer' ? {} : ({
     simulation: createLocalReplenishment(DEMO_SEED, state.simulation, state.storeId, sku),
   })),
 }));
