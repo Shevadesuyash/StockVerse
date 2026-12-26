@@ -1,5 +1,74 @@
 # StockVerse
 
+**A 3D retail supply-chain control tower, built with Codex.** Explore shelf stock, forecast demand, plan replenishment, and follow deliveries between a distribution hub and stores.
+
+[Open the live demo](https://shevadesuyash.github.io/StockVerse/) · [Contest evidence pack](CODEX_EVIDENCE_PACK.md) · [Merged Phase 9 PR #1](https://github.com/Shevadesuyash/StockVerse/pull/1)
+
+## Contest submission: Build with Codex
+
+Prepared for the **GeeksforGeeks × OpenAI Build with Codex: One-Month Challenge**. The [evidence pack](CODEX_EVIDENCE_PACK.md) maps the work across Understand, Plan, Build, Test, Review, Document, Ship, and Automate, with commit links, recorded model/effort metadata, verification results, and limitations. Codex assisted implementation, debugging, testing, and documentation using [repository instructions](AGENTS.md), [ExecPlans](.agent/PLANS.md), and [project skills](.agents/skills/).
+
+Git author dates span **December 10–26, 2026**. The submitter confirms that the workshop date places this span within the one-month window; the exact workshop date and independent organizer confirmation are not logged. Unavailable token costs, selection rationales, and review-bot findings remain **not logged**. No contest award or acceptance is claimed.
+
+The Markdown evidence pack is below the form's stated **10 MB** upload limit. A PDF export and completed walkthrough recording are not included; the linked storyboard below is a capture guide. No private session transcripts or credentials are included in the submission.
+
+## Delivered scope and verified release
+
+Phases **0–9** include the repository scaffold, procedural 3D store, loading dock and trucks, Network map, inventory API, forecasting pipeline, routing solver, live integration, release polish, and Admin stock controls. Warehouse and truck bin-packing modes remain future work.
+
+- **Standalone demo:** three stores, one hub, 80 SKUs, 60 days of deterministic history, no backend calls, and a local map style.
+- **Live services:** FastAPI forecasting, Spring Boot/PostgreSQL inventory with atomic reservations and adjustments, and PyVRP routing with an optional OSRM road graph.
+- **CI:** [PR #1's final run](https://github.com/Shevadesuyash/StockVerse/actions/runs/51903510501) passed **6/6 jobs**, including `live-compose-e2e`. [Main CI](https://github.com/Shevadesuyash/StockVerse/actions/runs/51904030427) and [Pages deployment](https://github.com/Shevadesuyash/StockVerse/actions/runs/51904030471) succeeded for merge `7096f88`. These are recorded run results, not a claim about every future commit.
+- **Pages browser check:** zero console/page errors and zero HTTP 4xx/5xx responses in the checked sequence; Network rendered WEST HUB, three store markers and routes; Admin changed SKU-001 from **14 → 13**. Pages runs demo data, not publicly hosted backend services.
+
+## Quick start
+
+For the frontend, use Node.js 22 and Corepack with the pinned pnpm version in `package.json`. From the repository root:
+
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter @stockverse/web-3d dev
+```
+
+Open the local URL printed by Vite. Dismiss the guide, switch between **Store** and **Network**, choose a SKU, and inspect its forecast. Select **Operator** to create replenishment orders, or **Admin** to enter a stock target and reason. Use play/pause and timeline scrubbing to see sales and deliveries. Sound is off by default.
+
+For the complete local stack, install Docker with Compose, optionally copy `.env.example` to an ignored `.env`, then run:
+
+```sh
+docker compose -f infra/docker-compose.yml up --build --wait
+```
+
+Open http://localhost:4173. For startup diagnostics use `docker compose -f infra/docker-compose.yml logs --no-color`; stop with `docker compose -f infra/docker-compose.yml down`. Direct service development additionally requires Python 3.11 and Java 21/Maven. PostgreSQL is provided by Compose. See the service sections below for endpoints and dependencies.
+
+## Repository guide
+
+| Path | Purpose |
+|---|---|
+| `apps/web-3d` | React, Vite, R3F/Three.js, MapLibre, Zustand and generated API clients |
+| `services/forecasting` | FastAPI, StatsForecast, MLForecast and LightGBM |
+| `services/inventory` | Spring Boot, atomic stock operations, Flyway and PostgreSQL |
+| `services/routing` | FastAPI, PyVRP and OSRM client/fallback |
+| `packages/contracts` | OpenAPI source of truth and shared schemas |
+| `infra` | Compose, Nginx, tiny seeds and OSRM preparation |
+| `docs`, `.agent`, `.agents` | Build guide, plans, storyboard and working skills |
+
+## Verification commands
+
+Run frontend checks from the repository root; build before the preview-based browser test:
+
+```sh
+corepack pnpm --filter @stockverse/web-3d api:check
+corepack pnpm --filter @stockverse/web-3d lint
+corepack pnpm --filter @stockverse/web-3d typecheck
+corepack pnpm --filter @stockverse/web-3d test
+corepack pnpm --filter @stockverse/web-3d build
+corepack pnpm --filter @stockverse/web-3d exec playwright install chromium
+corepack pnpm --filter @stockverse/web-3d test:e2e
+git diff --check
+```
+
+Run `pytest`, `pyright`, and `ruff check` in each Python service's activated environment after installing `.[dev]`. Run `mvn -B verify` in `services/inventory` with Java 21 and Docker running; missing Docker fails the integration gate. Against an already healthy live Compose stack, run `corepack pnpm --filter @stockverse/web-3d test:e2e:live`. Exact historical outcomes and environment failures are retained in the evidence pack.
+
 ## Phase 9: stock controls and production fixes
 
 For subpath deployment tests, set `VITE_BASE_PATH=/stockverse/` for both build and preview, and `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173/stockverse/` for Playwright.
@@ -10,7 +79,7 @@ Live adjustments use `POST /v1/stock/adjust` with `storeId`, `sku`, exactly one 
 
 The selectable roles are local UI capabilities, **not authentication or server authorization**. Do not expose these mutation APIs to untrusted users without an authenticated authorization gateway. No authentication credentials are bundled in the client.
 
-Forecasting containers install `libgomp1` for LightGBM's OpenMP runtime and set `FORECASTING_SEED_PATH=/app/infra/seed/forecasting_seed.csv`; local runs fall back to the repository seed. This is the only added runtime dependency; no JavaScript, Python, or Maven package was added. Compose CI prints service logs on failure.
+Forecasting containers install `libgomp1` for LightGBM's OpenMP runtime and set `FORECASTING_SEED_PATH=/app/infra/seed/forecasting_seed.csv`; local runs fall back to the repository seed. Inventory includes the existing SnakeYAML dependency at runtime so packaged YAML configuration loads correctly. Nginx serves `.mjs` workers as JavaScript. Forecasting resolves missing inventory IDs through explicit seed aliases (`SKU-001` → `sku-rice`, `SKU-002` → `sku-milk`) without altering seed data. Compose CI prints service logs on failure.
 
 Run `pnpm --filter @stockverse/web-3d build` before `pnpm --filter @stockverse/web-3d test:e2e`: browser tests now use Vite preview and verify shipped assets, Admin edits, network markers/routes, and zero HTTP errors. MapLibre's worker is emitted as a Vite asset honoring `VITE_BASE_PATH`. For live setup use `docker compose -f infra/docker-compose.yml up --build --wait`.
 
@@ -32,7 +101,7 @@ flowchart LR
 
 The quickest run is `corepack pnpm install --frozen-lockfile` followed by `corepack pnpm --filter @stockverse/web-3d dev`. Demo mode defaults to `VITE_DEMO_MODE=true`, uses deterministic local data, and makes no backend or external map requests. On first visit, the dismissible guide introduces the Network and Store views. Use **Story tour** to fly across the entrance, aisles, and loading dock; sound effects are muted until explicitly enabled. The keyboard SKU selector provides a non-canvas route to shelf details. OSM attribution is displayed in the Network view.
 
-To run the complete local stack, copy `.env.example` to `.env` for optional port overrides and run `docker compose up --build --wait`. The file documents `VITE_DEMO_MODE` (static demo build), `VITE_BASE_PATH` (static path prefix), `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `OSRM_DATA_FILE`, `OSRM_PORT`, `ROUTING_PORT`, `ROUTING_OSRM_FALLBACK`, `ROUTING_OSRM_URL`, `WEB_PORT`, and `WEB_DEMO_MODE`. Defaults are for local development only; keep real credentials in the ignored `.env` or deployment secret settings.
+To run the complete local stack, copy `.env.example` to `.env` for optional port overrides and run `docker compose -f infra/docker-compose.yml up --build --wait`. The file documents `VITE_DEMO_MODE` (static demo build), `VITE_BASE_PATH` (static path prefix), `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `OSRM_DATA_FILE`, `OSRM_PORT`, `ROUTING_PORT`, `ROUTING_OSRM_FALLBACK`, `ROUTING_OSRM_URL`, `WEB_PORT`, and `WEB_DEMO_MODE`. Defaults are for local development only; keep real credentials in the ignored `.env` or deployment secret settings.
 
 ### Static demo deployment
 
@@ -40,9 +109,9 @@ The Vite build defaults to the fully standalone demo and can be hosted as static
 
 ### 60-second walkthrough media
 
-Use the [walkthrough storyboard](docs/media/phase-8-walkthrough.svg) as the six-shot capture guide: 0–10s open the 3D store; 10–20s switch to Network and show OSM attribution; 20–30s fly into North Market; 30–40s choose a SKU and inspect its forecast; 40–50s create replenishment and watch the truck timeline; 50–60s start Story tour and finish at the dock. The storyboard is a capture plan rather than a recorded video.
+Use the [walkthrough storyboard](docs/media/phase-8-walkthrough.svg) as the six-shot capture guide: 0–10s open the 3D store; 10–20s switch to Network and show OSM attribution; 20–30s fly into North Market; 30–40s choose a SKU and inspect its forecast; 40–50s select Operator, create replenishment and watch the truck timeline; 50–60s start Story tour and finish at the dock. The storyboard is a capture plan rather than a recorded video.
 
-StockVerse is a 3D AI supply chain platform. The repository contains the Phase 0 service scaffold, the Phase 1–3 client-side demo, and the Phase 4 inventory API.
+The detailed phase sections below describe the implemented demo and live services through Phase 9.
 
 ## Local development
 
@@ -59,7 +128,7 @@ The web checks are `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` 
 
 ## Phase 1: 3D store demo
 
-The frontend forces `VITE_DEMO_MODE=true`; it uses a seeded client-side dataset and makes no backend or external asset requests. The demo contains three stores, a distribution hub, 80 retail SKUs, and 60 days of generated sales history. Its simulator advances one day per tick and records sales, stockouts, replenishment orders, and delivery arrivals.
+The frontend defaults to `VITE_DEMO_MODE=true`; demo mode uses a seeded client-side dataset and makes no backend or external map requests. Set `VITE_DEMO_MODE=false` to use live services. The demo contains three stores, a distribution hub, 80 retail SKUs, and 60 days of generated sales history. Its simulator advances one day per tick and records sales, stockouts, replenishment orders, delivery arrivals, and manual stock adjustments.
 
 Controls:
 
@@ -104,7 +173,7 @@ Inventory verification is `mvn -B verify` from `services/inventory`; it runs Fly
 - PostgreSQL JDBC supplies the production database driver and atomic conditional updates.
 - Spring validation checks API DTO input constraints.
 - Testcontainers JUnit and PostgreSQL start an isolated real database for migration, idempotency, TPOP, and concurrency tests.
-- SnakeYAML reads the OpenAPI contract in the drift test.
+- SnakeYAML loads runtime YAML configuration and reads the OpenAPI contract in the drift test.
 
 ## Forecasting service (Phase 5)
 
@@ -140,7 +209,7 @@ Endpoints:
 
 ### OSRM MLD setup
 
-Choose a small city/district `.osm.pbf` extract and place it at `infra/osrm-data/region.osm.pbf`. Then run `powershell -ExecutionPolicy Bypass -File infra/osrm/prepare.ps1` to create the OSRM graph with `osrm-extract`, `osrm-partition`, and `osrm-customize`. Start OSRM with `docker compose --profile road-data up osrm`; set `ROUTING_OSRM_URL=http://osrm:5000` for the routing container to use it. Extracts and generated OSRM files are ignored by Git. CI uses the checked-in small JSON fixture and never downloads OSM data.
+Choose a small city/district `.osm.pbf` extract and place it at `infra/osrm-data/region.osm.pbf`. Then run `powershell -ExecutionPolicy Bypass -File infra/osrm/prepare.ps1` to create the OSRM graph with `osrm-extract`, `osrm-partition`, and `osrm-customize`. Start OSRM with `docker compose -f infra/docker-compose.yml --profile road-data up osrm`; set `ROUTING_OSRM_URL=http://osrm:5000` for the routing container to use it. Extracts and generated OSRM files are ignored by Git. CI uses the checked-in small JSON fixture and never downloads OSM data.
 
 The routing wrapper calls only OSRM `/table` and `/route`; PyVRP assigns vehicles and sequences stops. It never uses `/trip` as a multi-vehicle solver. Set `ROUTING_OSRM_FALLBACK=false` to return 503 when the configured OSRM endpoint is unavailable instead of using the deterministic approximation.
 
@@ -152,7 +221,7 @@ The routing wrapper calls only OSRM `/table` and `/route`; PyVRP assigns vehicle
 
 ## Live integration (Phase 7)
 
-Demo mode remains the default for local `pnpm --filter @stockverse/web-3d dev`; it loads seeded data and makes no backend requests. To run the integrated services, copy `.env.example` to an untracked `.env` if you need custom ports, then run `docker compose up --build --wait`. The web app is served at `http://localhost:4173` (or `WEB_PORT`). `WEB_DEMO_MODE=false` builds the Compose web image in live mode; set it to `true` for a backend-free demo image.
+Demo mode remains the default for local `pnpm --filter @stockverse/web-3d dev`; it loads seeded data and makes no backend requests. To run the integrated services, copy `.env.example` to an untracked `.env` if you need custom ports, then run `docker compose -f infra/docker-compose.yml up --build --wait`. The web app is served at `http://localhost:4173` (or `WEB_PORT`). `WEB_DEMO_MODE=false` builds the Compose web image in live mode; set it to `true` for a backend-free demo image.
 
 The browser calls same-origin `/api/forecasting`, `/api/inventory`, and `/api/routing`. Vite proxies these paths during local development; the Compose Nginx gateway proxies to internal service DNS names. This avoids browser CORS configuration and keeps service URLs and credentials out of client bundles. Inventory waits for PostgreSQL health and applies the Flyway schema and tiny stock seed before becoming healthy. Forecasting includes `infra/seed/forecasting_seed.csv` in its image. Routing uses the deterministic fallback by default; a prepared OSRM graph is optional with `--profile road-data` and `ROUTING_OSRM_URL=http://osrm:5000`.
 
